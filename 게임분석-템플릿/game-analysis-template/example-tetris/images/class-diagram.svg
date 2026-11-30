@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 960" width="1320" height="960" font-family="'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', Arial, sans-serif">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-size: 22px; font-weight: bold; fill: #0f172a; }
+      .subtitle { font-size: 13px; fill: #475569; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.8; rx: 6; ry: 6; }
+      .box-header-class { fill: #e0f2fe; stroke: #334155; stroke-width: 1.8; }
+      .box-header-abstract { fill: #fef3c7; stroke: #334155; stroke-width: 1.8; }
+      .box-header-interface { fill: #dcfce7; stroke: #334155; stroke-width: 1.8; }
+      .box-header-enum { fill: #f3e8ff; stroke: #334155; stroke-width: 1.8; }
+      .stereotype { font-size: 11px; fill: #475569; text-anchor: middle; }
+      .classname { font-size: 15px; font-weight: bold; fill: #0f172a; text-anchor: middle; }
+      .classname-italic { font-size: 15px; font-weight: bold; font-style: italic; fill: #0f172a; text-anchor: middle; }
+      .member { font-size: 12.5px; fill: #1e293b; font-family: 'Consolas', 'Malgun Gothic', monospace; }
+      .divider { stroke: #94a3b8; stroke-width: 1.2; }
+      .line-solid { stroke: #334155; stroke-width: 1.6; fill: none; }
+      .line-dashed { stroke: #334155; stroke-width: 1.6; stroke-dasharray: 6, 4; fill: none; }
+      .rel-label { font-size: 11.5px; fill: #334155; font-weight: 600; background: #f8fafc; }
+      .legend-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 6; ry: 6; }
+      .legend-title { font-size: 13px; font-weight: bold; fill: #0f172a; }
+      .legend-text { font-size: 12px; fill: #334155; }
+    </style>
+
+    <!-- Open Arrow (Association / Dependency) -->
+    <marker id="arrow-open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 1 L 10 6 L 1 11" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+
+    <!-- Hollow Triangle (Inheritance / Realization) -->
+    <marker id="arrow-triangle" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+      <polygon points="1,1 12,7 1,13" fill="#ffffff" stroke="#334155" stroke-width="1.8" stroke-linejoin="round"/>
+    </marker>
+
+    <!-- Filled Diamond (Composition) at start -->
+    <marker id="diamond-filled" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="13" markerHeight="10" orient="auto">
+      <polygon points="1,6 8,1 15,6 8,11" fill="#334155" stroke="#334155" stroke-width="1.4"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1320" height="960" class="bg"/>
+
+  <!-- Title -->
+  <text x="40" y="42" class="title">Tetris 클래스 다이어그램 (UML Class Diagram)</text>
+  <text x="40" y="64" class="subtitle">게임 루프(TetrisGame), 보드(Board), 블록 계층(Tetromino), 블록 생성기(PieceBag), 입력 추상화(IInputSource) 구조</text>
+
+  <!-- ==================== NODES ==================== -->
+
+  <!-- 1. TetrisGame (Center Top: x=500, y=100, w=320, h=225) -->
+  <g transform="translate(500, 100)">
+    <rect x="0" y="0" width="320" height="225" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 314 0 Q 320 0 320 6 L 320 38 L 0 38 Z" class="box-header-class"/>
+    <text x="160" y="25" class="classname">TetrisGame</text>
+    <line x1="0" y1="38" x2="320" y2="38" class="divider"/>
+    <!-- Fields -->
+    <text x="14" y="58" class="member">- board : Board</text>
+    <text x="14" y="76" class="member">- current : Tetromino</text>
+    <text x="14" y="94" class="member">- bag : PieceBag</text>
+    <text x="14" y="112" class="member">- input : IInputSource</text>
+    <text x="14" y="130" class="member">- commands : Queue&lt;Command&gt;</text>
+    <text x="14" y="148" class="member">- score : int</text>
+    <text x="14" y="166" class="member">- isOver : bool</text>
+    <line x1="0" y1="176" x2="320" y2="176" class="divider"/>
+    <!-- Methods -->
+    <text x="14" y="194" class="member">+ Step() : void</text>
+    <text x="14" y="212" class="member">+ Apply(cmd : Command) : void</text>
+    <!-- TryMove included -->
+  </g>
+  <!-- Extend TetrisGame height slightly to include TryMove cleanly -->
+  <g transform="translate(500, 100)">
+    <rect x="0" y="0" width="320" height="240" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 314 0 Q 320 0 320 6 L 320 38 L 0 38 Z" class="box-header-class"/>
+    <text x="160" y="25" class="classname">TetrisGame</text>
+    <line x1="0" y1="38" x2="320" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- board : Board</text>
+    <text x="14" y="76" class="member">- current : Tetromino</text>
+    <text x="14" y="94" class="member">- bag : PieceBag</text>
+    <text x="14" y="112" class="member">- input : IInputSource</text>
+    <text x="14" y="130" class="member">- commands : Queue&lt;Command&gt;</text>
+    <text x="14" y="148" class="member">- score : int</text>
+    <text x="14" y="166" class="member">- isOver : bool</text>
+    <line x1="0" y1="176" x2="320" y2="176" class="divider"/>
+    <text x="14" y="195" class="member">+ Step() : void</text>
+    <text x="14" y="213" class="member">+ Apply(cmd : Command) : void</text>
+    <text x="14" y="231" class="member">- TryMove(dx : int, dy : int) : bool</text>
+  </g>
+
+  <!-- 2. Board (Left Top: x=70, y=135, w=290, h=165) -->
+  <g transform="translate(70, 135)">
+    <rect x="0" y="0" width="290" height="165" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 284 0 Q 290 0 290 6 L 290 38 L 0 38 Z" class="box-header-class"/>
+    <text x="145" y="25" class="classname">Board</text>
+    <line x1="0" y1="38" x2="290" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- cells : int[20, 10]</text>
+    <text x="14" y="76" class="member">- rowCount : int[20]</text>
+    <line x1="0" y1="88" x2="290" y2="88" class="divider"/>
+    <text x="14" y="108" class="member">+ CanPlace(p : Tetromino) : bool</text>
+    <text x="14" y="128" class="member">+ Lock(p : Tetromino) : void</text>
+    <text x="14" y="148" class="member">+ ClearLines() : int</text>
+  </g>
+
+  <!-- 3. IInputSource (Right Top: x=960, y=145, w=290, h=110) -->
+  <g transform="translate(960, 145)">
+    <rect x="0" y="0" width="290" height="110" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 284 0 Q 290 0 290 6 L 290 50 L 0 50 Z" class="box-header-interface"/>
+    <text x="145" y="20" class="stereotype">&lt;&lt;interface&gt;&gt;</text>
+    <text x="145" y="40" class="classname">IInputSource</text>
+    <line x1="0" y1="50" x2="290" y2="50" class="divider"/>
+    <line x1="0" y1="62" x2="290" y2="62" class="divider"/>
+    <text x="14" y="88" class="member">+ TryRead(out cmd : Command) : bool</text>
+  </g>
+
+  <!-- 4. PieceBag (Left Middle: x=70, y=430, w=290, h=165) -->
+  <g transform="translate(70, 430)">
+    <rect x="0" y="0" width="290" height="165" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 284 0 Q 290 0 290 6 L 290 38 L 0 38 Z" class="box-header-class"/>
+    <text x="145" y="25" class="classname">PieceBag</text>
+    <line x1="0" y1="38" x2="290" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- next : Queue&lt;Tetromino&gt;</text>
+    <text x="14" y="76" class="member">- rng : Random</text>
+    <line x1="0" y1="88" x2="290" y2="88" class="divider"/>
+    <text x="14" y="108" class="member">+ Next() : Tetromino</text>
+    <text x="14" y="128" class="member">+ Preview(n : int) : Tetromino[]</text>
+    <text x="14" y="148" class="member">- Refill() : void</text>
+  </g>
+
+  <!-- 5. Tetromino (Center Middle: x=520, y=420, w=280, h=225) -->
+  <g transform="translate(520, 420)">
+    <rect x="0" y="0" width="280" height="225" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 274 0 Q 280 0 280 6 L 280 50 L 0 50 Z" class="box-header-abstract"/>
+    <text x="140" y="20" class="stereotype">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="140" y="40" class="classname-italic">Tetromino</text>
+    <line x1="0" y1="50" x2="280" y2="50" class="divider"/>
+    <text x="14" y="70" class="member">+ Kind : int (1~7)</text>
+    <text x="14" y="88" class="member">+ X : int</text>
+    <text x="14" y="106" class="member">+ Y : int</text>
+    <text x="14" y="124" class="member"># shape : int[,]</text>
+    <line x1="0" y1="134" x2="280" y2="134" class="divider"/>
+    <text x="14" y="154" class="member">+ Move(dx : int, dy : int) : void</text>
+    <text x="14" y="172" class="member">+ RotateCW() : void</text>
+    <text x="14" y="190" class="member">+ RotateCCW() : void</text>
+    <text x="14" y="208" class="member">+ GetCells() : (int, int)[]</text>
+  </g>
+
+  <!-- 6. KeyboardInput (Right Middle: x=960, y=350, w=290, h=125) -->
+  <g transform="translate(960, 350)">
+    <rect x="0" y="0" width="290" height="125" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 284 0 Q 290 0 290 6 L 290 38 L 0 38 Z" class="box-header-class"/>
+    <text x="145" y="25" class="classname">KeyboardInput</text>
+    <line x1="0" y1="38" x2="290" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- keyMap : Dictionary&lt;ConsoleKey, Command&gt;</text>
+    <line x1="0" y1="70" x2="290" y2="70" class="divider"/>
+    <text x="14" y="96" class="member">+ TryRead(out cmd : Command) : bool</text>
+  </g>
+
+  <!-- 7. Command Enum (Right Bottom-ish: x=960, y=545, w=290, h=175) -->
+  <g transform="translate(960, 545)">
+    <rect x="0" y="0" width="290" height="175" class="box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 284 0 Q 290 0 290 6 L 290 50 L 0 50 Z" class="box-header-enum"/>
+    <text x="145" y="20" class="stereotype">&lt;&lt;enumeration&gt;&gt;</text>
+    <text x="145" y="40" class="classname">Command</text>
+    <line x1="0" y1="50" x2="290" y2="50" class="divider"/>
+    <text x="18" y="72" class="member">Left</text>
+    <text x="18" y="91" class="member">Right</text>
+    <text x="18" y="110" class="member">RotateCW</text>
+    <text x="18" y="129" class="member">SoftDrop</text>
+    <text x="18" y="148" class="member">HardDrop</text>
+  </g>
+
+  <!-- 8. 7 Concrete Tetromino Subclasses (Bottom: y=735, each w=108, h=86) -->
+  <!-- Total width for 7 boxes: 7 * 108 + 6 * 14 = 756 + 84 = 840. Start x = 240 -->
+  <g id="subclasses" transform="translate(240, 735)">
+    <!-- IShape -->
+    <g transform="translate(0, 0)">
+      <rect x="0" y="0" width="108" height="82" class="box"/>
+      <path d="M 0 6 Q 0 0 6 0 L 102 0 Q 108 0 108 6 L 108 32 L 0 32 Z" class="box-header-class"/>
+      <text x="54" y="21" class="classname">IShape</text>
+      <line x1="0" y1="32" x2="108" y2="32" class="divider"/>
+      <line x1="0" y1="44" x2="108" y2="44" class="divider"/>
+      <text x="10" y="66" class="member">+ IShape()</text>
+    </g>
+    <!-- OShape -->
+    <g transform="translate(122, 0)">
+      <rect x="0" y="0" width="108" height="82" class="box"/>
+      <path d="M 0 6 Q 0 0 6 0 L 102 0 Q 108 0 108 6 L 108 32 L 0 32 Z" class="box-header-class"/>
+      <text x="54" y="21" class="classname">OShape</text>
+      <line x1="0" y1="32" x2="108" y2="32" class="divider"/>
+      <line x1="0" y1="44" x2="108" y2="44" class="divider"/>
+      <text x="10" y="66" class="member">+ OShape()</text>
+    </g>
+    <!-- TShape -->
+    <g transform="translate(244, 0)">
+      <rect x="0" y="0" width="108" height="82" class="box"/>
+      <path d="M 0 6 Q 0 0 6 0 L 102 0 Q 108 0 108 6 L 108 32 L 0 32 Z" class="box-header-class"/>
+      <text x="54" y="21" class="classname">TShape</text>
+      <line x1="0" y1="32" x2="108" y2="32" class="divider"/>
+      <line x1="0" y1="44" x2="108" y2="44" class="divider"/>
+      <text x="10" y="66" class="member">+ TShape()</text>
+    </g>
+    <!-- SShape -->
+    <g transform="translate(366, 0)">
+      <rect x="0" y="0" width="108" height="82" class="box"/>
+      <path d="M 0 6 Q 0 0 6 0 L 102 0 Q 108 0 108 6 L 108 32 L 0 32 Z" class="box-header-class"/>
+      <text x="54" y="21" class="classname">SShape</text>
+      <line x1="0" y1="32" x2="108" y2="32" class="divider"/>
+      <line x1="0" y1="44" x2="108" y2="44" class="divider"/>
+      <text x="10" y="66" class="member">+ SShape()</text>
+    </g>
+    <!-- ZShape -->
+    <g transform="translate(488, 0)">
+      <rect x="0" y="0" width="108" height="82" class="box"/>
+      <path d="M 0 6 Q 0 0 6 0 L 102 0 Q 108 0 108 6 L 108 32 L 0 32 Z" class="box-header-class"/>
+      <text x="54" y="21" class="classname">ZShape</text>
+      <line x1="0" y1="32" x2="108" y2="32" class="divider"/>
+      <line x1="0" y1="44" x2="108" y2="44" class="divider"/>
+      <text x="10" y="66" class="member">+ ZShape()</text>
+    </g>
+    <!-- JShape -->
+    <g transform="translate(610, 0)">
+      <rect x="0" y="0" width="108" height="82" class="box"/>
+      <path d="M 0 6 Q 0 0 6 0 L 102 0 Q 108 0 108 6 L 108 32 L 0 32 Z" class="box-header-class"/>
+      <text x="54" y="21" class="classname">JShape</text>
+      <line x1="0" y1="32" x2="108" y2="32" class="divider"/>
+      <line x1="0" y1="44" x2="108" y2="44" class="divider"/>
+      <text x="10" y="66" class="member">+ JShape()</text>
+    </g>
+    <!-- LShape -->
+    <g transform="translate(732, 0)">
+      <rect x="0" y="0" width="108" height="82" class="box"/>
+      <path d="M 0 6 Q 0 0 6 0 L 102 0 Q 108 0 108 6 L 108 32 L 0 32 Z" class="box-header-class"/>
+      <text x="54" y="21" class="classname">LShape</text>
+      <line x1="0" y1="32" x2="108" y2="32" class="divider"/>
+      <line x1="0" y1="44" x2="108" y2="44" class="divider"/>
+      <text x="10" y="66" class="member">+ LShape()</text>
+    </g>
+  </g>
+
+  <!-- ==================== RELATIONSHIPS ==================== -->
+
+  <!-- 1. TetrisGame -> Board (Composition: filled diamond at TetrisGame, arrow to Board) -->
+  <path d="M 500 200 L 363 200" class="line-solid" marker-start="url(#diamond-filled)" marker-end="url(#arrow-open)"/>
+  <text x="430" y="191" class="rel-label" text-anchor="middle">포함 (1)</text>
+
+  <!-- 2. TetrisGame -> PieceBag (Composition: filled diamond at TetrisGame, orthogonal to PieceBag) -->
+  <path d="M 500 290 L 420 290 L 420 490 L 363 490" class="line-solid" marker-start="url(#diamond-filled)" marker-end="url(#arrow-open)"/>
+  <text x="412" y="395" class="rel-label" text-anchor="end">포함 (1)</text>
+
+  <!-- 3. TetrisGame -> Tetromino (Association: solid arrow) -->
+  <path d="M 660 340 L 660 417" class="line-solid" marker-end="url(#arrow-open)"/>
+  <text x="670" y="384" class="rel-label">연관 (current)</text>
+
+  <!-- 4. TetrisGame -> IInputSource (Association: solid arrow) -->
+  <path d="M 820 200 L 957 200" class="line-solid" marker-end="url(#arrow-open)"/>
+  <text x="888" y="191" class="rel-label" text-anchor="middle">연관 (input)</text>
+
+  <!-- 5. Board -> Tetromino (Dependency / Use: dashed arrow) -->
+  <path d="M 360 265 L 455 265 L 455 455 L 517 455" class="line-dashed" marker-end="url(#arrow-open)"/>
+  <text x="464" y="345" class="rel-label">&lt;&lt;use&gt;&gt; 사용</text>
+
+  <!-- 6. PieceBag -> Tetromino (Dependency / Create: dashed arrow) -->
+  <path d="M 360 535 L 517 535" class="line-dashed" marker-end="url(#arrow-open)"/>
+  <text x="438" y="526" class="rel-label" text-anchor="middle">&lt;&lt;create&gt;&gt; 생성</text>
+
+  <!-- 7. Subclasses -> Tetromino (Generalization / Inheritance: solid line with hollow triangle) -->
+  <!-- Trunk from Tetromino bottom (660, 645) down to bus y=695 -->
+  <line x1="660" y1="648" x2="660" y2="695" class="line-solid" marker-start="url(#arrow-triangle)"/>
+  <text x="672" y="676" class="rel-label">상속 (extends)</text>
+  <!-- Horizontal bus from x=294 (center of IShape: 240+54) to x=1026 (center of LShape: 240+732+54) -->
+  <line x1="294" y1="695" x2="1026" y2="695" class="line-solid"/>
+  <!-- Vertical drops to each subclass -->
+  <line x1="294" y1="695" x2="294" y2="735" class="line-solid"/>
+  <line x1="416" y1="695" x2="416" y2="735" class="line-solid"/>
+  <line x1="538" y1="695" x2="538" y2="735" class="line-solid"/>
+  <line x1="660" y1="695" x2="660" y2="735" class="line-solid"/>
+  <line x1="782" y1="695" x2="782" y2="735" class="line-solid"/>
+  <line x1="904" y1="695" x2="904" y2="735" class="line-solid"/>
+  <line x1="1026" y1="695" x2="1026" y2="735" class="line-solid"/>
+
+  <!-- 8. KeyboardInput -> IInputSource (Realization / Implementation: dashed line with hollow triangle) -->
+  <path d="M 1105 350 L 1105 258" class="line-dashed" marker-end="url(#arrow-triangle)"/>
+  <text x="1115" y="308" class="rel-label">구현 (implements)</text>
+
+  <!-- 9. IInputSource -> Command (Dependency / Use: dashed arrow routing around KeyboardInput on the right) -->
+  <path d="M 1250 200 L 1285 200 L 1285 630 L 1253 630" class="line-dashed" marker-end="url(#arrow-open)"/>
+  <text x="1276" y="415" class="rel-label" text-anchor="end">&lt;&lt;use&gt;&gt; 사용</text>
+
+  <!-- ==================== LEGEND ==================== -->
+  <g transform="translate(40, 845)">
+    <rect x="0" y="0" width="1240" height="82" class="legend-box"/>
+    <text x="18" y="26" class="legend-title">UML 표기법 범례 (Legend)</text>
+
+    <!-- Composition -->
+    <line x1="20" y1="54" x2="80" y2="54" class="line-solid" marker-start="url(#diamond-filled)" marker-end="url(#arrow-open)"/>
+    <text x="90" y="58" class="legend-text">포함 (Composition): 생명주기를 함께 소유</text>
+
+    <!-- Association -->
+    <line x1="350" y1="54" x2="405" y2="54" class="line-solid" marker-end="url(#arrow-open)"/>
+    <text x="415" y="58" class="legend-text">연관 (Association): 필드 참조 유지</text>
+
+    <!-- Dependency -->
+    <line x1="635" y1="54" x2="690" y2="54" class="line-dashed" marker-end="url(#arrow-open)"/>
+    <text x="700" y="58" class="legend-text">사용/생성 (Dependency): 메서드 내 일시적 참조</text>
+
+    <!-- Inheritance / Realization -->
+    <line x1="985" y1="54" x2="1035" y2="54" class="line-solid" marker-end="url(#arrow-triangle)"/>
+    <text x="1045" y="58" class="legend-text">상속(실선) / 구현(점선)</text>
+  </g>
+</svg>
