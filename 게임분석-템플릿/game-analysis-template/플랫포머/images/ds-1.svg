@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 680" width="1100" height="680">
+  <defs>
+    <style>
+      .font-main { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; }
+      .font-code { font-family: 'Consolas', 'Monaco', 'Courier New', monospace; }
+      .title { font-size: 26px; font-weight: 800; fill: #0f172a; }
+      .subtitle { font-size: 14px; fill: #475569; }
+      .card-title { font-size: 18px; font-weight: 700; }
+      .label-sm { font-size: 12px; font-weight: 700; }
+      .body-text { font-size: 13.5px; fill: #334155; }
+      .axis-label { font-size: 12px; fill: #64748b; font-weight: 600; }
+      .curve-label { font-size: 13px; font-weight: 700; }
+      .stat-num { font-size: 22px; font-weight: 800; }
+      .stat-desc { font-size: 12px; fill: #475569; }
+    </style>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1100" height="680" fill="#f8fafc" rx="16"/>
+
+  <!-- Header -->
+  <text x="48" y="54" class="font-main title">자료구조 변경에 따른 시간 복잡도(Big-O) 효율 비교</text>
+  <text x="48" y="80" class="font-main subtitle">데이터 규모(N) 증가 시 O(N) 선형 탐색/삭제에서 O(1) · O(log N) 구조로 전환했을 때의 연산량 변화</text>
+
+  <!-- Left Panel: Graph Comparison -->
+  <g transform="translate(48, 108)" filter="url(#shadow)">
+    <rect width="580" height="532" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <text x="28" y="38" class="font-main card-title" fill="#0f172a">데이터 개수(N)에 따른 연산 횟수 성장 곡선</text>
+    <text x="28" y="60" class="font-main subtitle">N이 커질수록 O(N)과 O(1) 사이의 효율 격차가 기하급수적으로 벌어짐</text>
+
+    <!-- Plot Area: x from 85 to 520 (width 435), y from 100 to 440 (height 340) -->
+    <!-- Grid Lines -->
+    <g stroke="#f1f5f9" stroke-width="1.5">
+      <line x1="85" y1="100" x2="520" y2="100"/>
+      <line x1="85" y1="168" x2="520" y2="168"/>
+      <line x1="85" y1="236" x2="520" y2="236"/>
+      <line x1="85" y1="304" x2="520" y2="304"/>
+      <line x1="85" y1="372" x2="520" y2="372"/>
+      
+      <line x1="172" y1="100" x2="172" y2="440"/>
+      <line x1="259" y1="100" x2="259" y2="440"/>
+      <line x1="346" y1="100" x2="346" y2="440"/>
+      <line x1="433" y1="100" x2="433" y2="440"/>
+      <line x1="520" y1="100" x2="520" y2="440"/>
+    </g>
+
+    <!-- Shaded Efficiency Gain Area between O(N) and O(1) -->
+    <polygon points="85,432 520,115 520,432" fill="#10b981" fill-opacity="0.08"/>
+    <text x="360" y="315" class="font-main" font-size="13" font-weight="700" fill="#059669" text-anchor="middle">절감된 연산 비용 영역</text>
+    <text x="360" y="334" class="font-main" font-size="11.5" fill="#047857" text-anchor="middle">(자료구조 개선 효과)</text>
+
+    <!-- Axes -->
+    <line x1="85" y1="440" x2="530" y2="440" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="85" y1="90" x2="85" y2="440" stroke="#94a3b8" stroke-width="2"/>
+
+    <!-- Y-axis Labels -->
+    <text x="75" y="444" class="font-code axis-label" text-anchor="end">0</text>
+    <text x="75" y="376" class="font-code axis-label" text-anchor="end">200</text>
+    <text x="75" y="308" class="font-code axis-label" text-anchor="end">400</text>
+    <text x="75" y="240" class="font-code axis-label" text-anchor="end">600</text>
+    <text x="75" y="172" class="font-code axis-label" text-anchor="end">800</text>
+    <text x="75" y="104" class="font-code axis-label" text-anchor="end">1,000</text>
+    <text x="26" y="270" class="font-main axis-label" transform="rotate(-90, 26, 270)" text-anchor="middle">연산 횟수 (Operations)</text>
+
+    <!-- X-axis Labels -->
+    <text x="85" y="460" class="font-code axis-label" text-anchor="middle">0</text>
+    <text x="172" y="460" class="font-code axis-label" text-anchor="middle">200</text>
+    <text x="259" y="460" class="font-code axis-label" text-anchor="middle">400</text>
+    <text x="346" y="460" class="font-code axis-label" text-anchor="middle">600</text>
+    <text x="433" y="460" class="font-code axis-label" text-anchor="middle">800</text>
+    <text x="520" y="460" class="font-code axis-label" text-anchor="middle">1,000</text>
+    <text x="302" y="485" class="font-main axis-label" text-anchor="middle">데이터 개수 (N)</text>
+
+    <!-- Curve 1: O(N) - Linear (Red) -->
+    <!-- From (85, 440) to (520, 100) -->
+    <line x1="85" y1="440" x2="520" y2="100" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="520" cy="100" r="5.5" fill="#ef4444"/>
+    <rect x="415" y="112" width="118" height="26" rx="6" fill="#fef2f2" stroke="#fca5a5" stroke-width="1"/>
+    <text x="474" y="129" class="font-code curve-label" fill="#dc2626" text-anchor="middle">O(N) : 1,000회</text>
+
+    <!-- Curve 2: O(log N) - Logarithmic (Blue) -->
+    <!-- log2(1000) ≈ 10 -> y ≈ 435 -->
+    <path d="M 85 440 Q 115 436, 172 435.5 T 520 434" fill="none" stroke="#3b82f6" stroke-width="3" stroke-dasharray="6,4"/>
+    <circle cx="520" cy="434" r="4.5" fill="#3b82f6"/>
+    <rect x="398" y="388" width="135" height="24" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+    <text x="465" y="404" class="font-code curve-label" fill="#2563eb" text-anchor="middle">O(log N) : ~10회</text>
+
+    <!-- Curve 3: O(1) - Constant (Emerald Green) -->
+    <line x1="85" y1="439" x2="520" y2="439" stroke="#10b981" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="520" cy="439" r="5.5" fill="#10b981"/>
+    <rect x="415" y="414" width="118" height="24" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
+    <text x="474" y="430" class="font-code curve-label" fill="#059669" text-anchor="middle">O(1) : 1회 고정</text>
+
+    <!-- Bottom Note inside Graph Card -->
+    <rect x="28" y="496" width="524" height="24" rx="6" fill="#f8fafc"/>
+    <text x="290" y="512" class="font-main" font-size="12" fill="#475569" text-anchor="middle">※ N = 1,000 기준, O(N)에서 O(1)로 변경 시 연산량이 약 99.9% 감소</text>
+  </g>
+
+  <!-- Right Panel: Before & After Structure Comparison -->
+  <g transform="translate(652, 108)">
+    <!-- Card 1: Before (Inefficient) -->
+    <g filter="url(#shadow)">
+      <rect width="400" height="175" rx="14" fill="#ffffff" stroke="#fecaca" stroke-width="1.5"/>
+      <rect x="0" y="0" width="8" height="175" rx="4" fill="#ef4444"/>
+      
+      <rect x="24" y="18" width="88" height="24" rx="6" fill="#fef2f2"/>
+      <text x="68" y="34" class="font-main label-sm" fill="#dc2626" text-anchor="middle">변경 전 (Before)</text>
+      <text x="122" y="35" class="font-main card-title" fill="#0f172a">배열 / 단순 리스트 순회</text>
+
+      <text x="24" y="66" class="font-main body-text">• <tspan font-weight="700">동작 방식:</tspan> 처음부터 끝까지 하나씩 비교·이동</text>
+      <text x="24" y="90" class="font-main body-text">• <tspan font-weight="700">주요 병목:</tspan> 중간 요소 삭제 시 뒤 요소 전부 당김</text>
+      <text x="24" y="114" class="font-main body-text">• <tspan font-weight="700">복잡도:</tspan> 탐색·삭제 모두 <tspan class="font-code" font-weight="700" fill="#dc2626">O(N)</tspan></text>
+
+      <rect x="24" y="130" width="352" height="30" rx="6" fill="#fef2f2"/>
+      <text x="200" y="149" class="font-code" font-size="12.5" font-weight="700" fill="#b91c1c" text-anchor="middle">N = 10,000개일 때 → 최대 10,000번 연산</text>
+    </g>
+
+    <!-- Down Arrow Transition Badge -->
+    <g transform="translate(135, 183)">
+      <rect width="130" height="32" rx="16" fill="#0f172a"/>
+      <text x="65" y="21" class="font-main" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle">▼ 자료구조 전환</text>
+    </g>
+
+    <!-- Card 2: After (Efficient) -->
+    <g transform="translate(0, 223)" filter="url(#shadow)">
+      <rect width="400" height="190" rx="14" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.5"/>
+      <rect x="0" y="0" width="8" height="190" rx="4" fill="#10b981"/>
+
+      <rect x="24" y="18" width="88" height="24" rx="6" fill="#ecfdf5"/>
+      <text x="68" y="34" class="font-main label-sm" fill="#059669" text-anchor="middle">변경 후 (After)</text>
+      <text x="122" y="35" class="font-main card-title" fill="#0f172a">해시 맵(Set/Map) · 링 버퍼</text>
+
+      <text x="24" y="66" class="font-main body-text">• <tspan font-weight="700">동작 방식:</tspan> 키(Key) 해싱 또는 인덱스 직접 참조</text>
+      <text x="24" y="90" class="font-main body-text">• <tspan font-weight="700">게임 적용:</tspan> 활성 젤리·함정 조회 및 상태 즉시 접근</text>
+      <text x="24" y="114" class="font-main body-text">• <tspan font-weight="700">복잡도:</tspan> 탐색·삽입·삭제 모두 <tspan class="font-code" font-weight="700" fill="#059669">O(1)</tspan></text>
+
+      <rect x="24" y="138" width="352" height="34" rx="6" fill="#ecfdf5"/>
+      <text x="200" y="159" class="font-code" font-size="12.5" font-weight="700" fill="#047857" text-anchor="middle">N = 10,000개여도 → 단 1번 연산 (10,000배 향상)</text>
+    </g>
+
+    <!-- Card 3: Quantitative Efficiency Summary Metrics -->
+    <g transform="translate(0, 429)" filter="url(#shadow)">
+      <rect width="400" height="103" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+      
+      <!-- Metric 1 -->
+      <text x="100" y="38" class="font-code stat-num" fill="#2563eb" text-anchor="middle">100배</text>
+      <text x="100" y="60" class="font-main stat-desc" text-anchor="middle">N = 100일 때 속도 격차</text>
+      <text x="100" y="80" class="font-code" font-size="11" fill="#64748b" text-anchor="middle">(100회 vs 1회)</text>
+
+      <line x1="200" y1="18" x2="200" y2="85" stroke="#e2e8f0" stroke-width="1.5"/>
+
+      <!-- Metric 2 -->
+      <text x="300" y="38" class="font-code stat-num" fill="#059669" text-anchor="middle">1,000배</text>
+      <text x="300" y="60" class="font-main stat-desc" text-anchor="middle">N = 1,000일 때 속도 격차</text>
+      <text x="300" y="80" class="font-code" font-size="11" fill="#64748b" text-anchor="middle">(1,000회 vs 1회)</text>
+    </g>
+  </g>
+</svg>

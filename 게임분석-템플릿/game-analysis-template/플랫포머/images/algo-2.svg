@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="860" height="440" viewBox="0 0 860 440" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; }
+      .header-bg { fill: #1e293b; }
+      .header-title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 20px; font-weight: 700; fill: #ffffff; }
+      .header-sub { font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; fill: #94a3b8; }
+      .label { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 14.5px; fill: #334155; }
+      .code { font-family: 'Consolas', 'Monaco', monospace; font-size: 13.5px; font-weight: 600; fill: #0284c7; }
+      .badge-bg { fill: #eff6ff; stroke: #bfdbfe; stroke-width: 1.5; }
+      .badge-text { font-family: 'Consolas', 'Monaco', monospace; font-size: 14px; font-weight: 700; fill: #1d4ed8; }
+      .bullet { fill: #3b82f6; }
+      .num-circle { fill: #e2e8f0; }
+      .num-text { font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; font-weight: 700; fill: #1e293b; }
+      .divider { stroke: #e2e8f0; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <!-- Main Card -->
+  <rect x="10" y="10" width="840" height="420" rx="14" ry="14" class="bg"/>
+
+  <!-- Header -->
+  <path d="M 24 10 L 836 10 Q 850 10 850 24 L 850 68 L 10 68 L 10 24 Q 10 10 24 10 Z" class="header-bg"/>
+  <text x="34" y="45" class="header-title">코요테 타임 (Coyote Time) 알고리즘 요약</text>
+  <text x="655" y="44" class="header-sub">Game Physics / Jump Logic</text>
+
+  <!-- Section 1: 문제 -->
+  <circle cx="38" cy="102" r="5" class="bullet"/>
+  <text x="52" y="107" class="label">문제:</text>
+  <text x="96" y="107" class="text">발판 끝에서 점프를 눌렀을 때 몇 프레임 차이로 이미 발판을 벗어나 공중 판정이 되면서,</text>
+  <text x="96" y="131" class="text">점프가 씹히고 억울하게 낙사하는 현상</text>
+
+  <line x1="34" y1="152" x2="826" y2="152" class="divider"/>
+
+  <!-- Section 2: 단계 -->
+  <circle cx="38" cy="182" r="5" class="bullet"/>
+  <text x="52" y="187" class="label">단계:</text>
+
+  <!-- Step 1 -->
+  <circle cx="72" cy="216" r="11" class="num-circle"/>
+  <text x="68.5" y="220" class="num-text">1</text>
+  <text x="94" y="221" class="text">발판 위에 서 있는 동안 코요테 타이머(<tspan class="code">coyoteTimer</tspan>)를 설정된 유예 시간(예: 0.05초 또는 0.1초)으로</text>
+  <text x="94" y="244" class="text">계속 초기화합니다.</text>
+
+  <!-- Step 2 -->
+  <circle cx="72" cy="274" r="11" class="num-circle"/>
+  <text x="68.5" y="278" class="num-text">2</text>
+  <text x="94" y="279" class="text">점프를 누르지 않은 채 발판을 벗어나면 매 프레임 <tspan class="code">deltaTime</tspan>만큼 타이머를 차감하고, 타이머가 <tspan class="code">0</tspan>보다 크고</text>
+  <text x="94" y="302" class="text">아직 점프하지 않은 상태라면 점프 입력을 허용합니다.</text>
+
+  <line x1="34" y1="324" x2="826" y2="324" class="divider"/>
+
+  <!-- Section 3: 쓰는 곳 -->
+  <circle cx="38" cy="354" r="5" class="bullet"/>
+  <text x="52" y="359" class="label">쓰는 곳 (클래스 · 메서드):</text>
+  <text x="234" y="359" class="text"><tspan class="code">Player</tspan> · <tspan class="code">update(deltaTime)</tspan> (타이머 갱신), <tspan class="code">jump()</tspan> (유예 시간 내 점프 가능 여부 판정)</text>
+
+  <!-- Section 4: 시간 복잡도 -->
+  <circle cx="38" cy="396" r="5" class="bullet"/>
+  <text x="52" y="401" class="label">시간 복잡도:</text>
+  <rect x="145" y="383" width="54" height="26" rx="6" ry="6" class="badge-bg"/>
+  <text x="156" y="401" class="badge-text">O(1)</text>
+  <text x="210" y="401" class="text">(프레임당 단순 변수 비교 및 대입 연산만 수행)</text>
+</svg>

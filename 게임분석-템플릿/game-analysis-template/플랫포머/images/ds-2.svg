@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="580" viewBox="0 0 860 580">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .card { fill: #ffffff; stroke: #e2e8f0; stroke-width: 2; rx: 16; }
+      .header-bg { fill: #0f172a; }
+      .title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 22px; font-weight: 700; fill: #ffffff; }
+      .subtitle { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 13px; fill: #94a3b8; }
+      .label-badge { rx: 6; }
+      .label-text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: 700; }
+      .body-text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 15px; fill: #1e293b; }
+      .sub-text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 14px; fill: #475569; }
+      .code-pill { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1; rx: 4; }
+      .code-text { font-family: 'Consolas', 'Monaco', monospace; font-size: 13.5px; font-weight: 600; fill: #0284c7; }
+      .complexity-badge { fill: #dcfce7; stroke: #86efac; stroke-width: 1; rx: 6; }
+      .complexity-text { font-family: 'Consolas', 'Monaco', monospace; font-size: 13.5px; font-weight: 700; fill: #15803d; }
+      .divider { stroke: #e2e8f0; stroke-width: 1.5; }
+      .bullet { fill: #3b82f6; }
+    </style>
+    <clipPath id="header-clip">
+      <path d="M 36,20 H 824 A 16,16 0 0 1 840,36 V 92 H 20 V 36 A 16,16 0 0 1 36,20 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" width="860" height="580" />
+
+  <!-- Main Card -->
+  <rect class="card" x="20" y="20" width="820" height="540" />
+
+  <!-- Header -->
+  <g clip-path="url(#header-clip)">
+    <rect class="header-bg" x="20" y="20" width="820" height="72" />
+    <text class="title" x="48" y="54">코요테 타임(Coyote Time) 상태 변수 설계</text>
+    <text class="subtitle" x="48" y="76">자료구조 및 상태 관리 명세서 · Running Game Architecture</text>
+  </g>
+
+  <!-- Section 1: 담는 것 -->
+  <g transform="translate(48, 114)">
+    <rect class="label-badge" x="0" y="0" width="88" height="28" fill="#eff6ff" />
+    <text class="label-text" x="44" y="19" text-anchor="middle" fill="#1d4ed8">담는 것</text>
+    
+    <text class="body-text" x="104" y="19">발판을 벗어난 직후부터 점프 입력이 유효한 남은 유예 시간</text>
+    <g transform="translate(104, 32)">
+      <rect class="code-pill" x="0" y="0" width="112" height="24" />
+      <text class="code-text" x="56" y="16" text-anchor="middle">coyoteTimer</text>
+      <text class="sub-text" x="122" y="17">부동소수점 실수(float) 단일 변수</text>
+    </g>
+  </g>
+
+  <line class="divider" x1="48" y1="186" x2="812" y2="186" />
+
+  <!-- Section 2: 쓰는 클래스 -->
+  <g transform="translate(48, 206)">
+    <rect class="label-badge" x="0" y="0" width="88" height="28" fill="#f5f3ff" />
+    <text class="label-text" x="44" y="19" text-anchor="middle" fill="#6d28d9">쓰는 클래스</text>
+
+    <rect class="code-pill" x="104" y="2" width="68" height="24" />
+    <text class="code-text" x="138" y="18" text-anchor="middle">Player</text>
+
+    <rect class="code-pill" x="184" y="2" width="82" height="24" />
+    <text class="code-text" x="225" y="18" text-anchor="middle">update()</text>
+
+    <rect class="code-pill" x="274" y="2" width="66" height="24" />
+    <text class="code-text" x="307" y="18" text-anchor="middle">jump()</text>
+
+    <text class="sub-text" x="350" y="19">메서드에서 상태 갱신 및 점프 가능 여부 판별</text>
+  </g>
+
+  <line class="divider" x1="48" y1="254" x2="812" y2="254" />
+
+  <!-- Section 3: 고른 이유 -->
+  <g transform="translate(48, 274)">
+    <rect class="label-badge" x="0" y="0" width="88" height="28" fill="#fff7ed" />
+    <text class="label-text" x="44" y="19" text-anchor="middle" fill="#c2410c">고른 이유</text>
+
+    <text class="body-text" x="104" y="19">매 프레임 경과 시간(deltaTime)만큼 값을 차감하고 0보다 큰지 비교하는 단순 카운트다운만</text>
+    <text class="body-text" x="104" y="44">필요하므로, 별도의 타이머 객체나 큐(Queue) 없이 원시 타입 변수 하나로 가장 가볍게 구현 가능</text>
+  </g>
+
+  <line class="divider" x1="48" y1="340" x2="812" y2="340" />
+
+  <!-- Section 4: 주요 연산과 시간 복잡도 -->
+  <g transform="translate(48, 360)">
+    <rect class="label-badge" x="0" y="0" width="166" height="28" fill="#ecfdf5" />
+    <text class="label-text" x="83" y="19" text-anchor="middle" fill="#047857">주요 연산과 시간 복잡도</text>
+
+    <!-- Row 1 -->
+    <g transform="translate(12, 46)">
+      <circle class="bullet" cx="6" cy="11" r="4" />
+      <text class="body-text" x="22" y="16">유예 시간 초기화</text>
+      <rect class="code-pill" x="150" y="-2" width="256" height="24" />
+      <text class="code-text" x="278" y="14" text-anchor="middle">coyoteTimer = coyoteTimeMax</text>
+      <rect class="complexity-badge" x="680" y="-2" width="68" height="24" />
+      <text class="complexity-text" x="714" y="14" text-anchor="middle">O(1)</text>
+    </g>
+
+    <!-- Row 2 -->
+    <g transform="translate(12, 86)">
+      <circle class="bullet" cx="6" cy="11" r="4" />
+      <text class="body-text" x="22" y="16">프레임별 시간 차감</text>
+      <rect class="code-pill" x="150" y="-2" width="234" height="24" />
+      <text class="code-text" x="267" y="14" text-anchor="middle">coyoteTimer -= deltaTime</text>
+      <rect class="complexity-badge" x="680" y="-2" width="68" height="24" />
+      <text class="complexity-text" x="714" y="14" text-anchor="middle">O(1)</text>
+    </g>
+
+    <!-- Row 3 -->
+    <g transform="translate(12, 126)">
+      <circle class="bullet" cx="6" cy="11" r="4" />
+      <text class="body-text" x="22" y="16">점프 가능 여부 판별</text>
+      <rect class="code-pill" x="150" y="-2" width="286" height="24" />
+      <text class="code-text" x="293" y="14" text-anchor="middle">coyoteTimer &gt; 0 &amp;&amp; !hasJumped</text>
+      <rect class="complexity-badge" x="680" y="-2" width="68" height="24" />
+      <text class="complexity-text" x="714" y="14" text-anchor="middle">O(1)</text>
+    </g>
+  </g>
+</svg>
