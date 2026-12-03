@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>SAT + 충돌응답 + 조인트 물리 엔진 대포 게임</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #13171f;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: 'Malgun Gothic', sans-serif;
+      color: #f1f2f6;
+      user-select: none;
+    }
+    #ui-bar {
+      width: 1000px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      background: #1e2430;
+      padding: 10px 18px;
+      border-radius: 8px;
+      box-sizing: border-box;
+      border: 1px solid #353b48;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .info-group {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .info { font-size: 15px; font-weight: bold; }
+    .highlight { color: #fbc531; }
+    .btn-group { display: flex; gap: 8px; }
+    button {
+      background-color: #e84118;
+      color: white;
+      border: none;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { opacity: 0.88; }
+    #debug-btn { background-color: #2f3640; border: 1px solid #57606f; }
+    #debug-btn.active { background-color: #00a8ff; border-color: #00a8ff; color: #13171f; }
+    #slow-btn { background-color: #2f3640; border: 1px solid #57606f; }
+    #slow-btn.active { background-color: #9c88ff; border-color: #9c88ff; color: #13171f; }
+    canvas {
+      background: linear-gradient(to bottom, #1e272e, #2f3640);
+      border-radius: 8px;
+      border: 1px solid #353b48;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+      cursor: crosshair;
+    }
+    #legend {
+      width: 1000px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #a4b0be;
+      background: #1e2430;
+      padding: 8px 16px;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-bar">
+    <div class="info-group">
+      <div class="info">포탄: <span id="ammo" class="highlight">5</span>발</div>
+      <div class="info">타겟: <span id="targets" class="highlight">0</span>개</div>
+      <div class="info" id="status-msg" style="color:#dcdde1;">조인트로 연결된 건축물과 타겟을 파괴하세요!</div>
+    </div>
+    <div class="btn-group">
+      <button id="slow-btn" onclick="toggleSlowMotion()">슬로우 모션: OFF</button>
+      <button id="debug-btn" class="active" onclick="toggleDebug()">물리/조인트 벡터: ON</button>
+      <button onclick="initGame()">다시 시작</button>
+    </div>
+  </div>
+
+  <canvas id="gameCanvas" width="1000" height="550"></canvas>
+
+  <div id="legend">
+    <div>💡 대포를 클릭해 뒤로 당겨 발사 | 파단 임계값을 넘는 충격 시 조인트가 끊어집니다!</div>
+    <div>
+      <span class="dot" style="background:#f39c12;"></span>고정 조인트(Weld)
+      <span class="dot" style="background:#e84393; margin-left:8px;"></span>회전 힌지(Revolute)
+      <span class="dot" style="background:#00cec9; margin-left:8px;"></span>로프/거리(Distance)
+      <span class="dot" style="background:#fbc531; margin-left:8px;"></span>충격량 벡터
+    </div>
+  </div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const ammoEl = document.getElementById('ammo');
+  const targetsEl = document.getElementById('targets');
+  const statusEl = document.getElementById('status-msg');
+  const debugBtn = document.getElementById('debug-btn');
+  const slowBtn = document.getElementById('slow-btn');
+
+  let showDebug = true;
+  let slowMotion = false;
+
+  function toggleDebug() {
+    showDebug = !showDebug;
+    debugBtn.innerText = showDebug ? "물리/조인트 벡터: ON" : "물리/조인트 벡터: OFF";
+    debugBtn.classList.toggle('active', showDebug);
+  }
+
+  function toggleSlowMotion() {
+    slowMotion = !slowMotion;
+    slowBtn.innerText = slowMotion ? "슬로우 모션: ON" : "슬로우 모션: OFF";
+    slowBtn.classList.toggle('active', slowMotion);
+  }
+
+  // 2D 벡터 연산 유틸리티
+  const Vec2 = {
+    add: (a, b) => ({ x: a.x + b.x, y: a.y + b.y }),
+    sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y }),
+    mul: (v, s) => ({ x: v.x * s, y: v.y * s }),
+    dot: (a, b) => a.x * b.x + a.y * b.y,
+    cross: (a, b) => a.x * b.y - a.y * b.x,
+    crossScalarVec: (s, v) => ({ x: -s * v.y, y: s * v.x }),
+    len: (v) => Math.hypot(v.x, v.y),
+    normalize: (v) => {
+      const l = Math.hypot(v.x, v.y);
+      return l === 0 ? { x: 0, y: 0 } : { x: v.x / l, y: v.y / l };
+    },
+    rotate: (v, angle) => {
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      return { x: v.x * c - v.y * s, y: v.x * s + v.y * c };
+    }
+  };
+
+  // 강체 클래스
+  class RigidBody {
+    constructor(options) {
+      this.x = options.x;
+      this.y = options.y;
+      this.vx = options.vx || 0;
+      this.vy = options.vy || 0;
+      this.angle = options.angle || 0;
+      this.angularVelocity = 0;
+
+      this.isStatic = options.isStatic || false;
+      this.mass = this.isStatic ? 0 : (options.mass || 1);
+      this.invMass = this.isStatic ? 0 : 1 / this.mass;
+
+      this.restitution = options.restitution !== undefined ? options.restitution : 0.15;
+      this.staticFriction = options.staticFriction !== undefined ? options.staticFriction : 0.75;
+      this.dynamicFriction = options.dynamicFriction !== undefined ? options.dynamicFriction : 0.55;
+
+      this.type = options.type || 'box';
+      this.width = options.width || 40;
+      this.height = options.height || 40;
+      this.radius = options.radius || 18;
+      this.color = options.color || '#e67e22';
+      this.isTarget = options.isTarget || false;
+      this.isProjectile = options.isProjectile || false;
+      this.isDestroyed = false;
+
+      if (this.isStatic) {
+        this.inertia = 0;
+      } else if (this.type === 'box') {
+        this.inertia = (this.mass * (this.width * this.width + this.height * this.height)) / 12;
+      } else {
+        this.inertia = 0.5 * this.mass * this.radius * this.radius;
+      }
+      this.invInertia = this.isStatic ? 0 : 1 / this.inertia;
+
+      this.isSleeping = options.startSleeping || false;
+      this.sleepTimer = 0;
+      this.isColliding = false;
+      this.joints = [];
+    }
+
+    wakeUp() {
+      if (this.isStatic) return;
+      if (this.isSleeping) {
+        this.isSleeping = false;
+        this.sleepTimer = 0;
+        // 연결된 조인트의 상대방 강체도 함께 깨움
+        for (const j of this.joints) {
+          if (!j.isBroken) {
+            const other = j.bodyA === this ? j.bodyB : j.bodyA;
+            if (other && other.isSleeping) other.wakeUp();
+          }
+        }
+      }
+    }
+
+    localToWorld(localPt) {
+      const rotated = Vec2.rotate(localPt, this.angle);
+      return { x: this.x + rotated.x, y: this.y + rotated.y };
+    }
+
+    getVertices() {
+      if (this.type === 'box') {
+        const hw = this.width / 2;
+        const hh = this.height / 2;
+        const local = [
+          { x: -hw, y: -hh },
+          { x: hw, y: -hh },
+          { x: hw, y: hh },
+          { x: -hw, y: hh }
+        ];
+        return local.map(v => this.localToWorld(v));
+      } else {
+        const pts = [];
+        const segments = 16;
+        for (let i = 0; i < segments; i++) {
+          const theta = this.angle + (i / segments) * Math.PI * 2;
+          pts.push({
+            x: this.x + Math.cos(theta) * this.radius,
+            y: this.y + Math.sin(theta) * this.radius
+          });
+        }
+        return pts;
+      }
+    }
+
+    getAxes() {
+      if (this.type === 'box') {
+        const c = Math.cos(this.angle);
+        const s = Math.sin(this.angle);
+        return [
+          { x: c, y: s },
+          { x: -s, y: c }
+        ];
+      }
+      return [];
+    }
+  }
+
+  // ==========================================
+  // 조인트(Joint) 제약 조건 시스템
+  // ==========================================
+  class Joint {
+    constructor(options) {
+      this.bodyA = options.bodyA;
+      this.bodyB = options.bodyB;
+      this.type = options.type || 'revolute'; // 'revolute' (회전 힌지), 'weld' (용접 고정), 'distance' (로프/거리)
+      this.localAnchorA = options.localAnchorA || { x: 0, y: 0 };
+      this.localAnchorB = options.localAnchorB || { x: 0, y: 0 };
+      this.breakImpulse = options.breakImpulse || Infinity; // 파단 한계 충격량
+      this.isBroken = false;
+
+      // Distance 조인트용 목표 거리
+      const worldA = this.bodyA.localToWorld(this.localAnchorA);
+      const worldB = this.bodyB.localToWorld(this.localAnchorB);
+      this.length = options.length !== undefined ? options.length : Vec2.len(Vec2.sub(worldB, worldA));
+
+      // Weld 조인트용 초기 상대 각도
+      this.referenceAngle = this.bodyB.angle - this.bodyA.angle;
+
+      // Warm-starting / 누적 충격량 추적용
+      this.accumulatedLinearImpulse = { x: 0, y: 0 };
+      this.accumulatedAngularImpulse = 0;
+      this.accumulatedDistanceImpulse = 0;
+
+      this.bodyA.joints.push(this);
+      this.bodyB.joints.push(this);
+    }
+
+    preStep() {
+      if (this.isBroken) return;
+      this.accumulatedLinearImpulse = { x: 0, y: 0 };
+      this.accumulatedAngularImpulse = 0;
+      this.accumulatedDistanceImpulse = 0;
+    }
+
+    solveVelocity(dt) {
+      if (this.isBroken) return;
+      const A = this.bodyA;
+      const B = this.bodyB;
+      if ((A.isStatic || A.isSleeping) && (B.isStatic || B.isSleeping)) return;
+
+      const rA = Vec2.rotate(this.localAnchorA, A.angle);
+      const rB = Vec2.rotate(this.localAnchorB, B.angle);
+
+      if (this.type === 'revolute' || this.type === 'weld') {
+        // 앵커 점의 현재 속도
+        const vA = Vec2.add({ x: A.vx, y: A.vy }, Vec2.crossScalarVec(A.angularVelocity, rA));
+        const vB = Vec2.add({ x: B.vx, y: B.vy }, Vec2.crossScalarVec(B.angularVelocity, rB));
+        const relVel = Vec2.sub(vB, vA);
+
+        // 2x2 유효 질량 행렬 K 계산
+        const invMassSum = A.invMass + B.invMass;
+        const k11 = invMassSum + A.invInertia * rA.y * rA.y + B.invInertia * rB.y * rB.y;
+        const k12 = -A.invInertia * rA.x * rA.y - B.invInertia * rB.x * rB.y;
+        const k22 = invMassSum + A.invInertia * rA.x * rA.x + B.invInertia * rB.x * rB.x;
+
+        const det = k11 * k22 - k12 * k12;
+        if (Math.abs(det) > 1e-8) {
+          const invDet = 1 / det;
+          const jx = -invDet * (k22 * relVel.x - k12 * relVel.y);
+          const jy = -invDet * (-k12 * relVel.x + k11 * relVel.y);
+          const impulse = { x: jx, y: jy };
+
+          this.accumulatedLinearImpulse.x += jx;
+          this.accumulatedLinearImpulse.y += jy;
+
+          A.vx -= impulse.x * A.invMass;
+          A.vy -= impulse.y * A.invMass;
+          A.angularVelocity -= A.invInertia * Vec2.cross(rA, impulse);
+
+          B.vx += impulse.x * B.invMass;
+          B.vy += impulse.y * B.invMass;
+          B.angularVelocity += B.invInertia * Vec2.cross(rB, impulse);
+        }
+
+        // Weld(고정) 조인트의 경우 회전 각속도 차이도 구속
+        if (this.type === 'weld') {
+          const invInertiaSum = A.invInertia + B.invInertia;
+          if (invInertiaSum > 0) {
+            const relAngVel = B.angularVelocity - A.angularVelocity;
+            const angImpulse = -relAngVel / invInertiaSum;
+            this.accumulatedAngularImpulse += angImpulse;
+
+            A.angularVelocity -= angImpulse * A.invInertia;
+            B.angularVelocity += angImpulse * B.invInertia;
+          }
+        }
+
+        // 파단(Break) 판정
+        const totalImpulseMag = Vec2.len(this.accumulatedLinearImpulse) + Math.abs(this.accumulatedAngularImpulse) * 0.05;
+        if (totalImpulseMag > this.breakImpulse) {
+          this.breakJoint();
+        }
+      } else if (this.type === 'distance') {
+        const pA = Vec2.add({ x: A.x, y: A.y }, rA);
+        const pB = Vec2.add({ x: B.x, y: B.y }, rB);
+        const delta = Vec2.sub(pB, pA);
+        const currentLen = Vec2.len(delta);
+        if (currentLen < 1e-6) return;
+
+        const dir = Vec2.mul(delta, 1 / currentLen);
+        const vA = Vec2.add({ x: A.vx, y: A.vy }, Vec2.crossScalarVec(A.angularVelocity, rA));
+        const vB = Vec2.add({ x: B.vx, y: B.vy }, Vec2.crossScalarVec(B.angularVelocity, rB));
+        const relVelAlongDir = Vec2.dot(Vec2.sub(vB, vA), dir);
+
+        const rACrossN = Vec2.cross(rA, dir);
+        const rBCrossN = Vec2.cross(rB, dir);
+        const effMass = A.invMass + B.invMass +
+          rACrossN * rACrossN * A.invInertia +
+          rBCrossN * rBCrossN * B.invInertia;
+
+        if (effMass > 0) {
+          const j = -relVelAlongDir / effMass;
+          this.accumulatedDistanceImpulse += j;
+          const impulse = Vec2.mul(dir, j);
+
+          A.vx -= impulse.x * A.invMass;
+          A.vy -= impulse.y * A.invMass;
+          A.angularVelocity -= A.invInertia * Vec2.cross(rA, impulse);
+
+          B.vx += impulse.x * B.invMass;
+          B.vy += impulse.y * B.invMass;
+          B.angularVelocity += B.invInertia * Vec2.cross(rB, impulse);
+
+          if (Math.abs(this.accumulatedDistanceImpulse) > this.breakImpulse) {
+            this.breakJoint();
+          }
+        }
+      }
+    }
+
+    solvePosition() {
+      if (this.isBroken) return;
+      const A = this.bodyA;
+      const B = this.bodyB;
+      if ((A.isStatic || A.isSleeping) && (B.isStatic || B.isSleeping)) return;
+
+      const rA = Vec2.rotate(this.localAnchorA, A.angle);
+      const rB = Vec2.rotate(this.localAnchorB, B.angle);
+      const pA = Vec2.add({ x: A.x, y: A.y }, rA);
+      const pB = Vec2.add({ x: B.x, y: B.y }, rB);
+
+      if (this.type === 'revolute' || this.type === 'weld') {
+        const error = Vec2.sub(pB, pA);
+        const errLen = Vec2.len(error);
+        if (errLen > 0.05) {
+          const beta = 0.35;
+          const invMassSum = A.invMass + B.invMass;
+          const k11 = invMassSum + A.invInertia * rA.y * rA.y + B.invInertia * rB.y * rB.y;
+          const k12 = -A.invInertia * rA.x * rA.y - B.invInertia * rB.x * rB.y;
+          const k22 = invMassSum + A.invInertia * rA.x * rA.x + B.invInertia * rB.x * rB.x;
+          const det = k11 * k22 - k12 * k12;
+          if (Math.abs(det) > 1e-8) {
+            const invDet = 1 / det;
+            const cx = -beta * invDet * (k22 * error.x - k12 * error.y);
+            const cy = -beta * invDet * (-k12 * error.x + k11 * error.y);
+            const corr = { x: cx, y: cy };
+
+            A.x -= corr.x * A.invMass;
+            A.y -= corr.y * A.invMass;
+            A.angle -= A.invInertia * Vec2.cross(rA, corr);
+
+            B.x += corr.x * B.invMass;
+            B.y += corr.y * B.invMass;
+            B.angle += B.invInertia * Vec2.cross(rB, corr);
+          }
+        }
+
+        if (this.type === 'weld') {
+          const angleErr = (B.angle - A.angle) - this.referenceAngle;
+          const invInertiaSum = A.invInertia + B.invInertia;
+          if (Math.abs(angleErr) > 0.005 && invInertiaSum > 0) {
+            const angCorr = -0.35 * angleErr / invInertiaSum;
+            A.angle -= angCorr * A.invInertia;
+            B.angle += angCorr * B.invInertia;
+          }
+        }
+      } else if (this.type === 'distance') {
+        const delta = Vec2.sub(pB, pA);
+        const currentLen = Vec2.len(delta);
+        const diff = currentLen - this.length;
+        if (Math.abs(diff) > 0.1 && currentLen > 1e-6) {
+          const dir = Vec2.mul(delta, 1 / currentLen);
+          const rACrossN = Vec2.cross(rA, dir);
+          const rBCrossN = Vec2.cross(rB, dir);
+          const effMass = A.invMass + B.invMass +
+            rACrossN * rACrossN * A.invInertia +
+            rBCrossN * rBCrossN * B.invInertia;
+
+          if (effMass > 0) {
+            const corrMag = -0.35 * diff / effMass;
+            const corr = Vec2.mul(dir, corrMag);
+
+            A.x -= corr.x * A.invMass;
+            A.y -= corr.y * A.invMass;
+            A.angle -= A.invInertia * Vec2.cross(rA, corr);
+
+            B.x += corr.x * B.invMass;
+            B.y += corr.y * B.invMass;
+            B.angle += B.invInertia * Vec2.cross(rB, corr);
+          }
+        }
+      }
+    }
+
+    breakJoint() {
+      if (this.isBroken) return;
+      this.isBroken = true;
+      this.bodyA.wakeUp();
+      this.bodyB.wakeUp();
+      const pA = this.bodyA.localToWorld(this.localAnchorA);
+      const pB = this.bodyB.localToWorld(this.localAnchorB);
+      spawnParticles((pA.x + pB.x) * 0.5, (pA.y + pB.y) * 0.5, '#f39c12', 14);
+    }
+  }
+
+  // ==========================================
+  // SAT 충돌 감지
+  // ==========================================
+  function projectPolygon(vertices, axis) {
+    let min = Vec2.dot(vertices[0], axis);
+    let max = min;
+    for (let i = 1; i < vertices.length; i++) {
+      const p = Vec2.dot(vertices[i], axis);
+      if (p < min) min = p;
+      if (p > max) max = p;
+    }
+    return { min, max };
+  }
+
+  function findSupportPoints(vertices, axis, isMax) {
+    let bestProj = isMax ? -Infinity : Infinity;
+    const epsilon = 0.6;
+    for (const v of vertices) {
+      const proj = Vec2.dot(v, axis);
+      if (isMax ? proj > bestProj : proj < bestProj) bestProj = proj;
+    }
+    const pts = [];
+    for (const v of vertices) {
+      const proj = Vec2.dot(v, axis);
+      if (Math.abs(proj - bestProj) <= epsilon) pts.push(v);
+    }
+    return pts;
+  }
+
+  function detectCollisionSAT(bodyA, bodyB) {
+    if (bodyA.isStatic && bodyB.isStatic) return null;
+    if ((bodyA.isStatic || bodyA.isSleeping) && (bodyB.isStatic || bodyB.isSleeping)) return null;
+
+    // 같은 조인트로 묶인 인접 블록 간 불필요한 내부 끼임 방지 (Distance 조인트 제외)
+    for (const j of bodyA.joints) {
+      if (!j.isBroken && (j.type === 'weld' || j.type === 'revolute')) {
+        if (j.bodyB === bodyB || j.bodyA === bodyB) return null;
+      }
+    }
+
+    if (bodyA.type === 'circle' && bodyB.type === 'circle') {
+      const diff = Vec2.sub({ x: bodyB.x, y: bodyB.y }, { x: bodyA.x, y: bodyA.y });
+      const dist = Vec2.len(diff);
+      const rSum = bodyA.radius + bodyB.radius;
+      if (dist >= rSum) return null;
+      const normal = dist === 0 ? { x: 0, y: -1 } : Vec2.mul(diff, 1 / dist);
+      const penetration = rSum - dist;
+      const contactPoint = Vec2.add({ x: bodyA.x, y: bodyA.y }, Vec2.mul(normal, bodyA.radius - penetration * 0.5));
+      return { bodyA, bodyB, normal, penetration, contacts: [contactPoint] };
+    }
+
+    const vertsA = bodyA.getVertices();
+    const vertsB = bodyB.getVertices();
+    let axes = [...bodyA.getAxes(), ...bodyB.getAxes()];
+
+    if (bodyA.type === 'circle') {
+      let closest = vertsB[0], minDist = Infinity;
+      for (const v of vertsB) {
+        const d = Vec2.len(Vec2.sub(v, { x: bodyA.x, y: bodyA.y }));
+        if (d < minDist) { minDist = d; closest = v; }
+      }
+      axes.push(Vec2.normalize(Vec2.sub(closest, { x: bodyA.x, y: bodyA.y })));
+    }
+    if (bodyB.type === 'circle') {
+      let closest = vertsA[0], minDist = Infinity;
+      for (const v of vertsA) {
+        const d = Vec2.len(Vec2.sub(v, { x: bodyB.x, y: bodyB.y }));
+        if (d < minDist) { minDist = d; closest = v; }
+      }
+      axes.push(Vec2.normalize(Vec2.sub(closest, { x: bodyB.x, y: bodyB.y })));
+    }
+
+    let minOverlap = Infinity;
+    let smallestAxis = null;
+
+    for (const axis of axes) {
+      if (axis.x === 0 && axis.y === 0) continue;
+      const projA = projectPolygon(vertsA, axis);
+      const projB = projectPolygon(vertsB, axis);
+      const overlap = Math.min(projA.max, projB.max) - Math.max(projA.min, projB.min);
+      if (overlap <= 0) return null;
+      if (overlap < minOverlap) {
+        minOverlap = overlap;
+        smallestAxis = axis;
+      }
+    }
+
+    const centerDiff = Vec2.sub({ x: bodyB.x, y: bodyB.y }, { x: bodyA.x, y: bodyA.y });
+    if (Vec2.dot(centerDiff, smallestAxis) < 0) {
+      smallestAxis = { x: -smallestAxis.x, y: -smallestAxis.y };
+    }
+
+    const supportA = findSupportPoints(vertsA, smallestAxis, true);
+    const supportB = findSupportPoints(vertsB, smallestAxis, false);
+    const rawContacts = supportA.length <= supportB.length ? supportA : supportB;
+    const contacts = rawContacts.slice(0, 2);
+
+    return {
+      bodyA,
+      bodyB,
+      normal: smallestAxis,
+      penetration: minOverlap,
+      contacts
+    };
+  }
+
+  // ==========================================
+  // 충돌 응답 (Collision Response)
+  // ==========================================
+  const SOLVER_ITERATIONS = 10;
+  const PENETRATION_SLOP = 0.08;
+  const BAUMGARTE_BETA = 0.25;
+  const RESTING_VELOCITY_THRESHOLD = 45;
+
+  function preStepManifold(manifold) {
+    const { bodyA, bodyB, normal, contacts } = manifold;
+    const tangent = { x: -normal.y, y: normal.x };
+    const e = Math.min(bodyA.restitution, bodyB.restitution);
+
+    manifold.tangent = tangent;
+    manifold.contactStates = contacts.map(pt => {
+      const rA = Vec2.sub(pt, { x: bodyA.x, y: bodyA.y });
+      const rB = Vec2.sub(pt, { x: bodyB.x, y: bodyB.y });
+
+      const rACrossN = Vec2.cross(rA, normal);
+      const rBCrossN = Vec2.cross(rB, normal);
+      const normalMass = 1 / (bodyA.invMass + bodyB.invMass +
+        rACrossN * rACrossN * bodyA.invInertia +
+        rBCrossN * rBCrossN * bodyB.invInertia);
+
+      const rACrossT = Vec2.cross(rA, tangent);
+      const rBCrossT = Vec2.cross(rB, tangent);
+      const tangentMass = 1 / (bodyA.invMass + bodyB.invMass +
+        rACrossT * rACrossT * bodyA.invInertia +
+        rBCrossT * rBCrossT * bodyB.invInertia);
+
+      const vA = Vec2.add({ x: bodyA.vx, y: bodyA.vy }, Vec2.crossScalarVec(bodyA.angularVelocity, rA));
+      const vB = Vec2.add({ x: bodyB.vx, y: bodyB.vy }, Vec2.crossScalarVec(bodyB.angularVelocity, rB));
+      const relVel = Vec2.sub(vB, vA);
+      const velAlongNormal = Vec2.dot(relVel, normal);
+      const velocityBias = velAlongNormal < -RESTING_VELOCITY_THRESHOLD ? -e * velAlongNormal : 0;
+
+      return {
+        point: pt,
+        rA, rB,
+        normalMass,
+        tangentMass,
+        velocityBias,
+        accumulatedNormalImpulse: 0,
+        accumulatedTangentImpulse: 0
+      };
+    });
+  }
+
+  function solveVelocityConstraints(manifolds) {
+    for (const m of manifolds) {
+      const { bodyA, bodyB, normal, tangent, contactStates } = m;
+      const muStatic = Math.sqrt(bodyA.staticFriction * bodyB.staticFriction);
+      const muDynamic = Math.sqrt(bodyA.dynamicFriction * bodyB.dynamicFriction);
+
+      for (const cs of contactStates) {
+        let vA = Vec2.add({ x: bodyA.vx, y: bodyA.vy }, Vec2.crossScalarVec(bodyA.angularVelocity, cs.rA));
+        let vB = Vec2.add({ x: bodyB.vx, y: bodyB.vy }, Vec2.crossScalarVec(bodyB.angularVelocity, cs.rB));
+        let relVel = Vec2.sub(vB, vA);
+
+        const vn = Vec2.dot(relVel, normal);
+        let dJn = (-vn + cs.velocityBias) * cs.normalMass;
+        const oldJn = cs.accumulatedNormalImpulse;
+        cs.accumulatedNormalImpulse = Math.max(oldJn + dJn, 0);
+        dJn = cs.accumulatedNormalImpulse - oldJn;
+
+        const normalImpulse = Vec2.mul(normal, dJn);
+        bodyA.vx -= normalImpulse.x * bodyA.invMass;
+        bodyA.vy -= normalImpulse.y * bodyA.invMass;
+        bodyA.angularVelocity -= bodyA.invInertia * Vec2.cross(cs.rA, normalImpulse);
+
+        bodyB.vx += normalImpulse.x * bodyB.invMass;
+        bodyB.vy += normalImpulse.y * bodyB.invMass;
+        bodyB.angularVelocity += bodyB.invInertia * Vec2.cross(cs.rB, normalImpulse);
+
+        vA = Vec2.add({ x: bodyA.vx, y: bodyA.vy }, Vec2.crossScalarVec(bodyA.angularVelocity, cs.rA));
+        vB = Vec2.add({ x: bodyB.vx, y: bodyB.vy }, Vec2.crossScalarVec(bodyB.angularVelocity, cs.rB));
+        relVel = Vec2.sub(vB, vA);
+
+        const vt = Vec2.dot(relVel, tangent);
+        let dJt = -vt * cs.tangentMass;
+        const maxStaticFriction = muStatic * cs.accumulatedNormalImpulse;
+        const maxDynamicFriction = muDynamic * cs.accumulatedNormalImpulse;
+        const oldJt = cs.accumulatedTangentImpulse;
+        let newJt = oldJt + dJt;
+
+        if (Math.abs(newJt) > maxStaticFriction) {
+          newJt = Math.max(-maxDynamicFriction, Math.min(maxDynamicFriction, newJt));
+        }
+        cs.accumulatedTangentImpulse = newJt;
+        dJt = cs.accumulatedTangentImpulse - oldJt;
+
+        const tangentImpulse = Vec2.mul(tangent, dJt);
+        bodyA.vx -= tangentImpulse.x * bodyA.invMass;
+        bodyA.vy -= tangentImpulse.y * bodyA.invMass;
+        bodyA.angularVelocity -= bodyA.invInertia * Vec2.cross(cs.rA, tangentImpulse);
+
+        bodyB.vx += tangentImpulse.x * bodyB.invMass;
+        bodyB.vy += tangentImpulse.y * bodyB.invMass;
+        bodyB.angularVelocity += bodyB.invInertia * Vec2.cross(cs.rB, tangentImpulse);
+      }
+    }
+  }
+
+  function solvePositionConstraints(manifolds) {
+    for (const m of manifolds) {
+      const { bodyA, bodyB, normal, penetration } = m;
+      const corrMag = Math.max(penetration - PENETRATION_SLOP, 0) / (bodyA.invMass + bodyB.invMass) * BAUMGARTE_BETA;
+      const correction = Vec2.mul(normal, corrMag);
+
+      if (!bodyA.isStatic && !bodyA.isSleeping) {
+        bodyA.x -= correction.x * bodyA.invMass;
+        bodyA.y -= correction.y * bodyA.invMass;
+      }
+      if (!bodyB.isStatic && !bodyB.isSleeping) {
+        bodyB.x += correction.x * bodyB.invMass;
+        bodyB.y += correction.y * bodyB.invMass;
+      }
+    }
+  }
+
+  // ==========================================
+  // 게임 상태 및 스테이지 구성
+  // ==========================================
+  let bodies = [];
+  let joints = [];
+  let particles = [];
+  let debugManifolds = [];
+
+  const cannonPos = { x: 140, y: 445 };
+  let isDragging = false;
+  let dragCurrent = { x: 0, y: 0 };
+  let launchVelocity = { x: 0, y: 0 };
+  let ammoCount = 5;
+  let gameOver = false;
+
+  const GRAVITY = 600;
+  const MAX_PULL = 140;
+  const POWER_MULTIPLIER = 7.8;
+
+  function initGame() {
+    bodies = [];
+    joints = [];
+    particles = [];
+    debugManifolds = [];
+    ammoCount = 5;
+    gameOver = false;
+    isDragging = false;
+    statusEl.innerText = "조인트로 연결된 건축물과 타겟을 파괴하세요!";
+    statusEl.style.color = "#dcdde1";
+
+    // 바닥 및 외벽
+    bodies.push(new RigidBody({
+      x: 500, y: 530, width: 1050, height: 40,
+      isStatic: true, color: '#27ae60', staticFriction: 0.9, dynamicFriction: 0.7
+    }));
+    bodies.push(new RigidBody({ x: -25, y: 250, width: 50, height: 600, isStatic: true }));
+    bodies.push(new RigidBody({ x: 1025, y: 250, width: 50, height: 600, isStatic: true }));
+
+    createJointedStructures();
+    updateUI();
+  }
+
+  function addBlock(x, y, w, h, mass = 2.0, color = '#e67e22', startSleeping = true) {
+    const b = new RigidBody({
+      x, y, width: w, height: h, mass, color,
+      restitution: 0.1, staticFriction: 0.85, dynamicFriction: 0.65,
+      startSleeping
+    });
+    bodies.push(b);
+    return b;
+  }
+
+  function addTarget(x, y, startSleeping = true) {
+    const t = new RigidBody({
+      x, y, type: 'circle', radius: 18, mass: 1.0,
+      color: '#e84118', isTarget: true, restitution: 0.25,
+      startSleeping
+    });
+    bodies.push(t);
+    return t;
+  }
+
+  function createJointedStructures() {
+    const groundY = 510;
+
+    // ---------------------------------------------------------
+    // 구조물 1: 용접(Weld) 조인트로 모서리가 단단히 결합된 2층 목조 프레임
+    // ---------------------------------------------------------
+    const bx = 620;
+    const pLeft1 = addBlock(bx - 65, groundY - 50, 20, 100, 2.2, '#d35400');
+    const pRight1 = addBlock(bx + 65, groundY - 50, 20, 100, 2.2, '#d35400');
+    const beam1 = addBlock(bx, groundY - 110, 160, 20, 3.0, '#7f8c8d');
+
+    // 기둥과 상단 보를 Weld 조인트로 연결 (일정 충격 이상 시 파단됨)
+    joints.push(new Joint({
+      bodyA: pLeft1, bodyB: beam1, type: 'weld',
+      localAnchorA: { x: 0, y: -50 }, localAnchorB: { x: -65, y: 10 },
+      breakImpulse: 180
+    }));
+    joints.push(new Joint({
+      bodyA: pRight1, bodyB: beam1, type: 'weld',
+      localAnchorA: { x: 0, y: -50 }, localAnchorB: { x: 65, y: 10 },
+      breakImpulse: 180
+    }));
+
+    // 1층 내부 타겟
+    addTarget(bx, groundY - 18);
+
+    // 2층 삼각 지붕 (Revolute 회전 힌지 조인트로 연결)
+    const roofLeft = addBlock(bx - 35, groundY - 155, 16, 85, 1.5, '#e67e22');
+    roofLeft.angle = 0.55;
+    const roofRight = addBlock(bx + 35, groundY - 155, 16, 85, 1.5, '#e67e22');
+    roofRight.angle = -0.55;
+
+    // 지붕 꼭대기 힌지 조인트
+    joints.push(new Joint({
+      bodyA: roofLeft, bodyB: roofRight, type: 'revolute',
+      localAnchorA: { x: 0, y: -40 }, localAnchorB: { x: 0, y: -40 },
+      breakImpulse: 140
+    }));
+
+    addTarget(bx, groundY - 138);
+
+    // ---------------------------------------------------------
+    // 구조물 2: 우측 크레인 탑 + 로프(Distance) 조인트에 매달린 타겟
+    // ---------------------------------------------------------
+    const cx = 860;
+    const towerBase = addBlock(cx, groundY - 90, 26, 180, 4.5, '#636e72');
+    const craneArm = addBlock(cx - 45, groundY - 190, 140, 18, 2.5, '#95a5a6');
+
+    // 탑과 크레인 팔을 Weld 조인트로 고정
+    joints.push(new Joint({
+      bodyA: towerBase, bodyB: craneArm, type: 'weld',
+      localAnchorA: { x: 0, y: -90 }, localAnchorB: { x: 45, y: 9 },
+      breakImpulse: 160
+    }));
+
+    // 크레인 끝에 Distance(로프) 조인트로 매달린 타겟 (깨어있는 상태로 살짝 흔들림)
+    const hangingTarget = addTarget(cx - 105, groundY - 90, false);
+    joints.push(new Joint({
+      bodyA: craneArm, bodyB: hangingTarget, type: 'distance',
+      localAnchorA: { x: -60, y: 9 }, localAnchorB: { x: 0, y: -18 },
+      breakImpulse: 130
+    }));
+  }
+
+  function spawnParticles(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 50 + Math.random() * 190;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1.0,
+        color
+      });
+    }
+  }
+
+  function updateUI() {
+    ammoEl.innerText = ammoCount;
+    const activeTargets = bodies.filter(b => b.isTarget && !b.isDestroyed).length;
+    targetsEl.innerText = activeTargets;
+  }
+
+  function checkWinCondition() {
+    const activeTargets = bodies.filter(b => b.isTarget && !b.isDestroyed).length;
+    if (activeTargets === 0 && !gameOver) {
+      gameOver = true;
+      statusEl.innerText = "🎉 승리! 모든 타겟을 파괴했습니다!";
+      statusEl.style.color = "#4cd137";
+    } else if (ammoCount === 0 && activeTargets > 0 && !gameOver) {
+      setTimeout(() => {
+        const remaining = bodies.filter(b => b.isTarget && !b.isDestroyed).length;
+        if (remaining > 0) {
+          gameOver = true;
+          statusEl.innerText = "💥 실패! 포탄이 모두 소진되었습니다.";
+          statusEl.style.color = "#e84118";
+        }
+      }, 4500);
+    }
+  }
+
+  // 마우스 조작 이벤트
+  canvas.addEventListener('mousedown', (e) => {
+    if (gameOver || ammoCount <= 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    if (Math.hypot(mx - cannonPos.x, my - cannonPos.y) < 85) {
+      isDragging = true;
+      dragCurrent = { x: mx, y: my };
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    let dx = cannonPos.x - mx;
+    let dy = cannonPos.y - my;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > MAX_PULL) {
+      const ang = Math.atan2(dy, dx);
+      dx = Math.cos(ang) * MAX_PULL;
+      dy = Math.sin(ang) * MAX_PULL;
+    }
+
+    dragCurrent = { x: cannonPos.x - dx, y: cannonPos.y - dy };
+    launchVelocity = { x: dx * POWER_MULTIPLIER, y: dy * POWER_MULTIPLIER };
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!isDragging) return;
+    isDragging = false;
+
+    if (Math.hypot(launchVelocity.x, launchVelocity.y) > 40) {
+      ammoCount--;
+      updateUI();
+
+      const ball = new RigidBody({
+        x: cannonPos.x, y: cannonPos.y,
+        vx: launchVelocity.x, vy: launchVelocity.y,
+        type: 'circle', radius: 14, mass: 7.0,
+        color: '#00a8ff', isProjectile: true,
+        restitution: 0.45, staticFriction: 0.3, dynamicFriction: 0.2
+      });
+      bodies.push(ball);
+      checkWinCondition();
+    }
+  });
+
+  // ==========================================
+  // 물리 스텝 루프
+  // ==========================================
+  function stepPhysics(dt) {
+    const subSteps = 6;
+    const subDt = dt / subSteps;
+
+    for (let step = 0; step < subSteps; step++) {
+      // 1. 외력(중력) 적분
+      for (const b of bodies) {
+        b.isColliding = false;
+        if (b.isStatic || b.isDestroyed || b.isSleeping) continue;
+
+        b.vy += GRAVITY * subDt;
+        b.vx *= 0.9985;
+        b.vy *= 0.9985;
+        b.angularVelocity *= 0.985;
+      }
+
+      // 2. SAT 충돌 감지 및 기상(Wake-up) 처리
+      const manifolds = [];
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+          const bA = bodies[i];
+          const bB = bodies[j];
+          if (bA.isDestroyed || bB.isDestroyed) continue;
+
+          const col = detectCollisionSAT(bA, bB);
+          if (col) {
+            if (!bA.isStatic && !bA.isSleeping && bB.isSleeping) bB.wakeUp();
+            if (!bB.isStatic && !bB.isSleeping && bA.isSleeping) bA.wakeUp();
+
+            bA.isColliding = true;
+            bB.isColliding = true;
+            preStepManifold(col);
+            manifolds.push(col);
+          }
+        }
+      }
+
+      // 3. 조인트 초기화 및 순차적 충격량 반복 해결 (충돌 + 조인트 동시 수렴)
+      for (const j of joints) j.preStep();
+
+      for (let iter = 0; iter < SOLVER_ITERATIONS; iter++) {
+        solveVelocityConstraints(manifolds);
+        for (const j of joints) {
+          j.solveVelocity(subDt);
+        }
+      }
+
+      // 4. 위치 및 회전 적분
+      for (const b of bodies) {
+        if (b.isStatic || b.isDestroyed || b.isSleeping) continue;
+        b.x += b.vx * subDt;
+        b.y += b.vy * subDt;
+        b.angle += b.angularVelocity * subDt;
+      }
+
+      // 5. 충돌 위치 보정 및 조인트 위치 제약 보정
+      solvePositionConstraints(manifolds);
+      for (const j of joints) {
+        j.solvePosition();
+      }
+
+      // 6. 타겟 파괴 및 수면 판정
+      for (const m of manifolds) {
+        let totalImpulse = 0;
+        for (const cs of m.contactStates) {
+          totalImpulse += cs.accumulatedNormalImpulse;
+        }
+        if (totalImpulse > 260) {
+          [m.bodyA, m.bodyB].forEach(target => {
+            if (target.isTarget && !target.isDestroyed) {
+              target.isDestroyed = true;
+              spawnParticles(target.x, target.y, '#e84118', 22);
+              updateUI();
+              checkWinCondition();
+            }
+          });
+        }
+      }
+
+      if (step === subSteps - 1) {
+        debugManifolds = manifolds;
+      }
+    }
+
+    // 잔진동 수면 전환 (활성 조인트로 매달린 물체 제외)
+    for (const b of bodies) {
+      if (b.isStatic || b.isDestroyed || b.isSleeping) continue;
+      const hasActiveDistanceJoint = b.joints.some(j => !j.isBroken && j.type === 'distance');
+      if (hasActiveDistanceJoint) continue;
+
+      const speed = Math.hypot(b.vx, b.vy);
+      if (speed < 5 && Math.abs(b.angularVelocity) < 0.06) {
+        b.sleepTimer += dt;
+        if (b.sleepTimer > 0.7) {
+          b.vx = 0;
+          b.vy = 0;
+          b.angularVelocity = 0;
+          b.isSleeping = true;
+        }
+      } else {
+        b.sleepTimer = 0;
+      }
+    }
+
+    bodies = bodies.filter(b => !b.isDestroyed);
+
+    // 파티클 업데이트
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      p.life -= dt * 1.6;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  // ==========================================
+  // 렌더링 루프
+  // ==========================================
+  function drawTrajectory() {
+    if (!isDragging) return;
+
+    ctx.beginPath();
+    ctx.moveTo(cannonPos.x, cannonPos.y);
+    ctx.lineTo(dragCurrent.x, dragCurrent.y);
+    ctx.strokeStyle = '#ff4757';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (let t = 0.04; t <= 1.8; t += 0.05) {
+      const px = cannonPos.x + launchVelocity.x * t;
+      const py = cannonPos.y + launchVelocity.y * t + 0.5 * GRAVITY * t * t;
+      if (py > 510) break;
+
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(2, 5.5 - t * 2.0), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawArrow(fromX, fromY, vecX, vecY, color, lineWidth = 2) {
+    const len = Math.hypot(vecX, vecY);
+    if (len < 2) return;
+    const toX = fromX + vecX;
+    const toY = fromY + vecY;
+    const headLen = 7;
+    const angle = Math.atan2(vecY, vecX);
+
+    ctx.beginPath();
+    ctx.moveTo(fromX, fromY);
+    ctx.lineTo(toX, toY);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(toX, toY);
+    ctx.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 대포 그리기
+    ctx.save();
+    ctx.translate(cannonPos.x, cannonPos.y);
+    let aimAngle = -0.35;
+    if (isDragging) {
+      aimAngle = Math.atan2(launchVelocity.y, launchVelocity.x);
+    }
+    ctx.rotate(aimAngle);
+    ctx.fillStyle = '#57606f';
+    ctx.fillRect(-10, -14, 58, 28);
+    ctx.strokeStyle = '#ced6e0';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-10, -14, 58, 28);
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(cannonPos.x, cannonPos.y + 12, 20, 0, Math.PI * 2);
+    ctx.fillStyle = '#2f3542';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#a4b0be';
+    ctx.stroke();
+
+    drawTrajectory();
+
+    // 강체 그리기
+    for (const b of bodies) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+
+      if (b.type === 'box') {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(-b.width / 2, -b.height / 2, b.width, b.height);
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-b.width / 2, -b.height / 2, b.width, b.height);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(b.radius, 0);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (showDebug) {
+        const verts = b.getVertices();
+        ctx.beginPath();
+        ctx.moveTo(verts[0].x, verts[0].y);
+        for (let i = 1; i < verts.length; i++) {
+          ctx.lineTo(verts[i].x, verts[i].y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = b.isColliding ? '#ff4757' : '#2ed573';
+        ctx.lineWidth = b.isColliding ? 2 : 1.1;
+        ctx.stroke();
+      }
+    }
+
+    // 조인트(Joint) 렌더링
+    for (const j of joints) {
+      if (j.isBroken) continue;
+      const pA = j.bodyA.localToWorld(j.localAnchorA);
+      const pB = j.bodyB.localToWorld(j.localAnchorB);
+
+      if (j.type === 'distance') {
+        // 로프/거리 조인트 선 그리기
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.strokeStyle = '#00cec9';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(pA.x, pA.y, 4, 0, Math.PI * 2);
+        ctx.arc(pB.x, pB.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#00cec9';
+        ctx.fill();
+      } else if (j.type === 'revolute') {
+        // 회전 힌지 조인트 핀 그리기
+        ctx.beginPath();
+        ctx.arc(pA.x, pA.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#e84393';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      } else if (j.type === 'weld') {
+        // 고정(Weld) 조인트 리벳 사각형 그리기
+        ctx.save();
+        ctx.translate(pA.x, pA.y);
+        ctx.rotate(j.bodyA.angle);
+        ctx.fillStyle = '#f39c12';
+        ctx.fillRect(-5, -5, 10, 10);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-5, -5, 10, 10);
+        ctx.restore();
+      }
+    }
+
+    // 충돌 응답 벡터 시각화
+    if (showDebug) {
+      for (const m of debugManifolds) {
+        for (const cs of m.contactStates) {
+          ctx.beginPath();
+          ctx.arc(cs.point.x, cs.point.y, 4, 0, Math.PI * 2);
+          ctx.fillStyle = '#ff4757';
+          ctx.fill();
+
+          const nScale = Math.min(cs.accumulatedNormalImpulse * 0.08, 75);
+          drawArrow(cs.point.x, cs.point.y, m.normal.x * nScale, m.normal.y * nScale, '#fbc531', 2.2);
+
+          const tScale = Math.max(-60, Math.min(60, cs.accumulatedTangentImpulse * 0.12));
+          drawArrow(cs.point.x, cs.point.y, m.tangent.x * tScale, m.tangent.y * tScale, '#00d2d3', 2);
+        }
+      }
+    }
+
+    // 파괴 파티클
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const rawDt = Math.min((now - lastTime) / 1000, 0.033);
+    lastTime = now;
+
+    const dt = slowMotion ? rawDt * 0.25 : rawDt;
+    stepPhysics(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  initGame();
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>
