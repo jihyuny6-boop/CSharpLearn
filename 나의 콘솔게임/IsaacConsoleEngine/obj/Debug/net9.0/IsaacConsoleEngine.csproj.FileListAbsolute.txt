@@ -1,0 +1,14 @@
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\bin\Debug\net9.0\IsaacConsoleEngine.exe
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\bin\Debug\net9.0\IsaacConsoleEngine.deps.json
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\bin\Debug\net9.0\IsaacConsoleEngine.runtimeconfig.json
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\bin\Debug\net9.0\IsaacConsoleEngine.dll
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\bin\Debug\net9.0\IsaacConsoleEngine.pdb
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\IsaacConsoleEngine.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\IsaacConsoleEngine.AssemblyInfoInputs.cache
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\IsaacConsoleEngine.AssemblyInfo.cs
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\IsaacConsoleEngine.csproj.CoreCompileInputs.cache
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\IsaacConsoleEngine.dll
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\refint\IsaacConsoleEngine.dll
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\IsaacConsoleEngine.pdb
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\IsaacConsoleEngine.genruntimeconfig.cache
+C:\Users\Administrator\Desktop\IsaacConsoleEngine\obj\Debug\net9.0\ref\IsaacConsoleEngine.dll

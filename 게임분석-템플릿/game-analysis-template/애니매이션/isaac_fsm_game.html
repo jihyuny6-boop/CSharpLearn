@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Mini Isaac - FSM Action Roguelike</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: #141218;
+    color: #eee;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 800px;
+    padding: 12px 20px;
+    background: #221f26;
+    border: 2px solid #3c3645;
+    border-bottom: none;
+    border-radius: 10px 10px 0 0;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 16px;
+    font-weight: bold;
+  }
+  .hearts { color: #ff4757; font-size: 20px; letter-spacing: 2px; }
+  .ammo { color: #ffa502; }
+  .state-badge {
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: bold;
+    background: #2f3542;
+    color: #fff;
+    border: 1px solid #57606f;
+    min-width: 130px;
+    text-align: center;
+    transition: background 0.15s;
+  }
+  canvas {
+    background-color: #2b231d;
+    border: 4px solid #3c3645;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    display: block;
+  }
+  .controls {
+    width: 800px;
+    padding: 10px 20px;
+    background: #221f26;
+    border: 2px solid #3c3645;
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #a4b0be;
+  }
+  .key {
+    background: #3c3645;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: bold;
+    margin: 0 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="hud-group">
+    <div class="hearts" id="hud-hp">♥♥♥♥♥</div>
+    <div class="ammo" id="hud-ammo">탄약: 8 / 8</div>
+    <div id="hud-stage">STAGE 1</div>
+  </div>
+  <div class="hud-group">
+    <span>현재 상태:</span>
+    <div class="state-badge" id="hud-state">대기 (IDLE)</div>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="800" height="500"></canvas>
+
+<div class="controls">
+  <div>이동: <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span></div>
+  <div>공격(4방향): <span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span></div>
+  <div>수동 장전: <span class="key">R</span></div>
+  <div>재시작: <span class="key">SPACE</span></div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const hudHp = document.getElementById('hud-hp');
+const hudAmmo = document.getElementById('hud-ammo');
+const hudState = document.getElementById('hud-state');
+const hudStage = document.getElementById('hud-stage');
+
+// 상태 정의 (FSM)
+const STATE = {
+  IDLE: 'IDLE',       // 대기 (이동 포함)
+  ATTACK: 'ATTACK',   // 공격
+  RELOAD: 'RELOAD',   // 장전
+  HIT: 'HIT',         // 피격
+  DEAD: 'DEAD'        // 사망
+};
+
+const STATE_INFO = {
+  IDLE:   { label: '대기 (IDLE)',   color: '#2ed573' },
+  ATTACK: { label: '공격 (ATTACK)', color: '#1e90ff' },
+  RELOAD: { label: '장전 (RELOAD)', color: '#ffa502' },
+  HIT:    { label: '피격 (HIT)',    color: '#ff4757' },
+  DEAD:   { label: '사망 (DEAD)',   color: '#747d8c' }
+};
+
+const WALL = 45;
+const keys = {};
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyR' && player.state !== STATE.DEAD && player.state !== STATE.HIT && player.state !== STATE.RELOAD) {
+    if (player.ammo < player.maxAmmo) {
+      changeState(STATE.RELOAD);
+    }
+  }
+  if (e.code === 'Space' && player.state === STATE.DEAD) {
+    initGame();
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+let player, tears, enemies, particles, stage, score, lastTime;
+
+function changeState(newState) {
+  if (player.state === STATE.DEAD) return; // 사망 시 전이 불가
+  player.state = newState;
+  player.stateTimer = 0;
+
+  if (newState === STATE.RELOAD) {
+    player.reloadDuration = 1.1; // 1.1초 장전
+  } else if (newState === STATE.ATTACK) {
+    player.attackDuration = 0.22; // 공격 후딜레이
+  } else if (newState === STATE.HIT) {
+    player.hitDuration = 0.45; // 피격 경직 시간 (장전/공격 취소됨)
+  }
+
+  // HUD 업데이트
+  const info = STATE_INFO[newState];
+  hudState.textContent = info.label;
+  hudState.style.backgroundColor = info.color;
+  hudState.style.color = (newState === STATE.RELOAD || newState === STATE.IDLE) ? '#111' : '#fff';
+}
+
+function initGame() {
+  stage = 1;
+  score = 0;
+  player = {
+    x: canvas.width / 2,
+    y: canvas.height / 2,
+    r: 18,
+    speed: 220,
+    hp: 5,
+    maxHp: 5,
+    ammo: 8,
+    maxAmmo: 8,
+    state: STATE.IDLE,
+    stateTimer: 0,
+    reloadDuration: 1.1,
+    attackDuration: 0.22,
+    hitDuration: 0.45,
+    invulnTimer: 0,
+    facing: { x: 0, y: 1 }
+  };
+  tears = [];
+  enemies = [];
+  particles = [];
+  changeState(STATE.IDLE);
+  spawnWave(stage);
+  updateHUD();
+}
+
+function spawnWave(stg) {
+  const count = 3 + stg * 2;
+  for (let i = 0; i < count; i++) {
+    let ex, ey;
+    do {
+      ex = WALL + 30 + Math.random() * (canvas.width - WALL * 2 - 60);
+      ey = WALL + 30 + Math.random() * (canvas.height - WALL * 2 - 60);
+    } while (Math.hypot(ex - player.x, ey - player.y) < 160);
+
+    enemies.push({
+      x: ex,
+      y: ey,
+      r: 16,
+      hp: 2 + Math.floor(stg / 2),
+      maxHp: 2 + Math.floor(stg / 2),
+      speed: 75 + Math.min(stg * 10, 90),
+      hitFlash: 0
+    });
+  }
+}
+
+function updateHUD() {
+  let hearts = '';
+  for (let i = 0; i < player.maxHp; i++) {
+    hearts += i < player.hp ? '♥' : '♡';
+  }
+  hudHp.textContent = hearts;
+  hudAmmo.textContent = `탄약: ${player.ammo} / ${player.maxAmmo}`;
+  hudStage.textContent = `STAGE ${stage} (처치: ${score})`;
+}
+
+function createParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 40 + Math.random() * 120;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      life: 0.3 + Math.random() * 0.2,
+      maxLife: 0.5,
+      color,
+      r: 3 + Math.random() * 3
+    });
+  }
+}
+
+function tryAttack(dx, dy) {
+  if (player.ammo <= 0) {
+    changeState(STATE.RELOAD);
+    return;
+  }
+  player.ammo--;
+  player.facing = { x: dx, y: dy };
+  updateHUD();
+
+  tears.push({
+    x: player.x + dx * 15,
+    y: player.y + dy * 15,
+    vx: dx * 430,
+    vy: dy * 430,
+    r: 7,
+    life: 1.2
+  });
+
+  changeState(STATE.ATTACK);
+}
+
+function takeDamage(dmg, sourceX, sourceY) {
+  if (player.state === STATE.DEAD || player.invulnTimer > 0) return;
+
+  player.hp = Math.max(0, player.hp - dmg);
+  player.invulnTimer = 1.0;
+  updateHUD();
+  createParticles(player.x, player.y, '#ff4757', 14);
+
+  // 넉백
+  const angle = Math.atan2(player.y - sourceY, player.x - sourceX);
+  player.x += Math.cos(angle) * 28;
+  player.y += Math.sin(angle) * 28;
+  clampPlayer();
+
+  // 전역 전이 (Any State -> HIT / DEAD)
+  if (player.hp <= 0) {
+    changeState(STATE.DEAD);
+  } else {
+    changeState(STATE.HIT);
+  }
+}
+
+function clampPlayer() {
+  player.x = Math.max(WALL + player.r, Math.min(canvas.width - WALL - player.r, player.x));
+  player.y = Math.max(WALL + player.r, Math.min(canvas.height - WALL - player.r, player.y));
+}
+
+function update(dt) {
+  if (player.invulnTimer > 0) player.invulnTimer -= dt;
+  player.stateTimer += dt;
+
+  // 1. 플레이어 상태 머신(FSM) 업데이트
+  switch (player.state) {
+    case STATE.IDLE:
+      handleMovement(dt, 1.0);
+      handleAttackInput();
+      break;
+
+    case STATE.ATTACK:
+      handleMovement(dt, 0.85); // 공격 중 약간 느려짐
+      if (player.stateTimer >= player.attackDuration) {
+        if (player.ammo <= 0) {
+          changeState(STATE.RELOAD);
+        } else {
+          changeState(STATE.IDLE);
+        }
+      }
+      break;
+
+    case STATE.RELOAD:
+      handleMovement(dt, 0.7); // 장전 중 이동 속도 감소
+      if (player.stateTimer >= player.reloadDuration) {
+        player.ammo = player.maxAmmo;
+        updateHUD();
+        changeState(STATE.IDLE);
+      }
+      break;
+
+    case STATE.HIT:
+      // 피격 경직 중에는 공격/장전 불가, 느리게 이동만 가능
+      handleMovement(dt, 0.4);
+      if (player.stateTimer >= player.hitDuration) {
+        changeState(STATE.IDLE);
+      }
+      break;
+
+    case STATE.DEAD:
+      // 사망 상태: 조작 불가
+      break;
+  }
+
+  // 2. 투사체(눈물) 업데이트
+  for (let i = tears.length - 1; i >= 0; i--) {
+    const t = tears[i];
+    t.x += t.vx * dt;
+    t.y += t.vy * dt;
+    t.life -= dt;
+
+    if (t.x < WALL || t.x > canvas.width - WALL || t.y < WALL || t.y > canvas.height - WALL || t.life <= 0) {
+      createParticles(t.x, t.y, '#70a1ff', 5);
+      tears.splice(i, 1);
+      continue;
+    }
+
+    // 적 충돌 체크
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      const e = enemies[j];
+      if (Math.hypot(t.x - e.x, t.y - e.y) < t.r + e.r) {
+        e.hp -= 1;
+        e.hitFlash = 0.12;
+        createParticles(t.x, t.y, '#70a1ff', 6);
+        tears.splice(i, 1);
+
+        // 적 넉백
+        const ang = Math.atan2(e.y - t.y, e.x - t.x);
+        e.x += Math.cos(ang) * 12;
+        e.y += Math.sin(ang) * 12;
+
+        if (e.hp <= 0) {
+          createParticles(e.x, e.y, '#ff6b81', 14);
+          enemies.splice(j, 1);
+          score++;
+          updateHUD();
+        }
+        break;
+      }
+    }
+  }
+
+  // 3. 적 업데이트
+  for (const e of enemies) {
+    if (e.hitFlash > 0) e.hitFlash -= dt;
+    if (player.state !== STATE.DEAD) {
+      const ang = Math.atan2(player.y - e.y, player.x - e.x);
+      e.x += Math.cos(ang) * e.speed * dt;
+      e.y += Math.sin(ang) * e.speed * dt;
+
+      if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r) {
+        takeDamage(1, e.x, e.y);
+      }
+    }
+  }
+
+  // 다음 스테이지 전환
+  if (enemies.length === 0 && player.state !== STATE.DEAD) {
+    stage++;
+    if (player.hp < player.maxHp) player.hp++; // 스테이지 클리어 체력 1 회복
+    updateHUD();
+    spawnWave(stage);
+  }
+
+  // 4. 파티클 업데이트
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function handleMovement(dt, mult) {
+  let mx = 0, my = 0;
+  if (keys['KeyW']) my -= 1;
+  if (keys['KeyS']) my += 1;
+  if (keys['KeyA']) mx -= 1;
+  if (keys['KeyD']) mx += 1;
+
+  if (mx !== 0 || my !== 0) {
+    const len = Math.hypot(mx, my);
+    player.x += (mx / len) * player.speed * mult * dt;
+    player.y += (my / len) * player.speed * mult * dt;
+    clampPlayer();
+  }
+}
+
+function handleAttackInput() {
+  if (keys['ArrowUp'])    tryAttack(0, -1);
+  else if (keys['ArrowDown'])  tryAttack(0, 1);
+  else if (keys['ArrowLeft'])  tryAttack(-1, 0);
+  else if (keys['ArrowRight']) tryAttack(1, 0);
+}
+
+function drawRoom() {
+  // 바닥 타일 느낌
+  ctx.fillStyle = '#332922';
+  ctx.fillRect(WALL, WALL, canvas.width - WALL * 2, canvas.height - WALL * 2);
+
+  // 바닥 격자
+  ctx.strokeStyle = '#2b221c';
+  ctx.lineWidth = 2;
+  for (let x = WALL; x < canvas.width - WALL; x += 50) {
+    ctx.beginPath(); ctx.moveTo(x, WALL); ctx.lineTo(x, canvas.height - WALL); ctx.stroke();
+  }
+  for (let y = WALL; y < canvas.height - WALL; y += 50) {
+    ctx.beginPath(); ctx.moveTo(WALL, y); ctx.lineTo(canvas.width - WALL, y); ctx.stroke();
+  }
+
+  // 외벽
+  ctx.strokeStyle = '#1b1613';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(WALL, WALL, canvas.width - WALL * 2, canvas.height - WALL * 2);
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  // 무적 깜빡임
+  if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 15) % 2 === 0) {
+    ctx.globalAlpha = 0.5;
+  }
+
+  // 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, player.r - 2, player.r * 0.9, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 상태별 캐릭터 색상
+  let bodyColor = '#f7d794'; // 기본 살구색(아이작 느낌)
+  if (player.state === STATE.HIT) bodyColor = '#ff4757';
+  else if (player.state === STATE.DEAD) bodyColor = '#747d8c';
+  else if (player.state === STATE.RELOAD) bodyColor = '#f5cd79';
+
+  // 머리/몸통
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#2f3542';
+  ctx.stroke();
+
+  // 눈 그리기 (상태에 따라 표정 변화)
+  const eyeOffsetX = player.facing.x * 4;
+  const eyeOffsetY = player.facing.y * 4;
+
+  if (player.state === STATE.DEAD) {
+    // X 눈
+    ctx.strokeStyle = '#2f3542';
+    ctx.lineWidth = 2;
+    [-6, 6].forEach(ex => {
+      ctx.beginPath();
+      ctx.moveTo(ex - 3, -4); ctx.lineTo(ex + 3, 2);
+      ctx.moveTo(ex + 3, -4); ctx.lineTo(ex - 3, 2);
+      ctx.stroke();
+    });
+  } else if (player.state === STATE.HIT) {
+    // > < 눈
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-8, -4); ctx.lineTo(-4, -1); ctx.lineTo(-8, 2);
+    ctx.moveTo(8, -4); ctx.lineTo(4, -1); ctx.lineTo(8, 2);
+    ctx.stroke();
+  } else {
+    // 일반 눈 + 눈물 자국
+    ctx.fillStyle = '#2f3542';
+    ctx.beginPath();
+    ctx.arc(-6 + eyeOffsetX, -2 + eyeOffsetY, 3.5, 0, Math.PI * 2);
+    ctx.arc(6 + eyeOffsetX, -2 + eyeOffsetY, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 파란 눈물 줄기
+    ctx.fillStyle = '#54a0ff';
+    ctx.fillRect(-7 + eyeOffsetX, 2 + eyeOffsetY, 2.5, 6);
+    ctx.fillRect(5 + eyeOffsetX, 2 + eyeOffsetY, 2.5, 6);
+  }
+
+  // 장전(RELOAD) 진행도 게이지 바
+  if (player.state === STATE.RELOAD) {
+    const progress = Math.min(1, player.stateTimer / player.reloadDuration);
+    const barW = 36;
+    const barH = 6;
+    ctx.fillStyle = '#1e272e';
+    ctx.fillRect(-barW / 2, -player.r - 14, barW, barH);
+    ctx.fillStyle = '#ffa502';
+    ctx.fillRect(-barW / 2 + 1, -player.r - 13, (barW - 2) * progress, barH - 2);
+  }
+
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawRoom();
+
+  // 파티클
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 투사체 (눈물)
+  for (const t of tears) {
+    ctx.fillStyle = '#54a0ff';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c8d6e5';
+    ctx.beginPath();
+    ctx.arc(t.x - 2, t.y - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 적 (몬스터)
+  for (const e of enemies) {
+    ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#ee5253';
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#222f3e';
+    ctx.stroke();
+
+    // 적 눈
+    ctx.fillStyle = '#fffa65';
+    ctx.beginPath();
+    ctx.arc(e.x - 5, e.y - 3, 2.5, 0, Math.PI * 2);
+    ctx.arc(e.x + 5, e.y - 3, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawPlayer();
+
+  // 사망 오버레이
+  if (player.state === STATE.DEAD) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#ff4757';
+    ctx.font = 'bold 46px Malgun Gothic, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('YOU DIED (사망 상태)', canvas.width / 2, canvas.height / 2 - 20);
+
+    ctx.fillStyle = '#f1f2f6';
+    ctx.font = '20px Malgun Gothic, sans-serif';
+    ctx.fillText(`도달 스테이지: ${stage}  |  처치한 적: ${score}`, canvas.width / 2, canvas.height / 2 + 25);
+
+    ctx.fillStyle = '#ffa502';
+    ctx.font = 'bold 18px Malgun Gothic, sans-serif';
+    ctx.fillText('[SPACE] 키를 눌러 다시 시작', canvas.width / 2, canvas.height / 2 + 70);
+  }
+}
+
+function gameLoop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+  lastTime = timestamp;
+
+  update(dt);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+initGame();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
